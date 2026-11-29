@@ -615,3 +615,98 @@
     margin-top: 0;
   }
 }
+
+/* 목표 스탯(필터 서랍): 스탯마다 "이름 | [숫자] % 이상" 한 줄씩 */
+.char-rec__targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.char-rec__target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.char-rec__target-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.char-rec__target-input input {
+  box-sizing: border-box;
+  width: 84px;
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 7px 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: right;
+}
+
+.char-rec__target-input input:focus {
+  outline: none;
+  border-color: var(--accent-wave);
+}
+
+.char-rec__target-input i {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.char-rec__target-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 목표 스탯 결과: 요약 아래에 스탯마다 이 조합의 최종 수치 / 목표 */
+.char-rec__goal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.char-rec__goal ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.char-rec__goal li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  font-size: 13px;
+}
+
+.char-rec__goal li span {
+  color: var(--text-muted);
+}
+
+.char-rec__goal li small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.char-rec__goal--ok strong {
+  color: #3fbf7f;
+}
+
+.char-rec__goal--short strong {
+  color: #e06060;
+}
