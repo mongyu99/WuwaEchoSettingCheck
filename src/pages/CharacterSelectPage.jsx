@@ -24,6 +24,7 @@ export default function CharacterSelectPage({ onSelect, charactersWithData, char
   const sectionRef = useRef(null)
   const maxHeightRef = useRef(0)
   const [onlySet, setOnlySet] = useState(false) // 에코를 세팅한 캐릭터만
+  const [rarity, setRarity] = useState(null) // null(전체) | 5 | 4. 같은 칩을 다시 누르면 해제
   const [sort, setSort] = useState('recent') // 'recent'(최신 캐릭터순) → 'high'(점수 높은 순) → 'low'(낮은 순)
   const scoreOf = (id) => (characterEchoes?.[id]?.length > 0 ? scoreEchoes(characterEchoes[id], getValidOptions(id)) : null)
 
@@ -33,6 +34,7 @@ export default function CharacterSelectPage({ onSelect, charactersWithData, char
     // 그중 픽업 예정 캐릭터를 맨 앞으로 올립니다.
     return CHARACTERS.filter((c) => {
       if (element !== 'all' && c.element !== element) return false
+      if (rarity && Number(c.rarity) !== rarity) return false
       if (q && !c.name.includes(q)) return false
       if (onlySet && !charactersWithData?.has(c.id)) return false
       return true
@@ -46,7 +48,7 @@ export default function CharacterSelectPage({ onSelect, charactersWithData, char
         if (sa === null || sb === null) return (sa === null) - (sb === null)
         return sort === 'high' ? sb - sa : sa - sb
       })
-  }, [element, query, onlySet, sort, characterEchoes]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [element, query, onlySet, rarity, sort, characterEchoes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     const el = sectionRef.current
@@ -83,6 +85,15 @@ export default function CharacterSelectPage({ onSelect, charactersWithData, char
               {el}
             </button>
           ))}
+          {[5, 4].map((r) => (
+            <button
+              key={r}
+              className={`char-select__chip ${rarity === r ? 'char-select__chip--active' : ''}`}
+              onClick={() => setRarity((v) => (v === r ? null : r))}
+            >
+              {r}성
+            </button>
+          ))}
           <button className={`char-select__chip ${onlySet ? 'char-select__chip--active' : ''}`} onClick={() => setOnlySet((v) => !v)}>
             세팅 캐릭터
           </button>
@@ -100,7 +111,7 @@ export default function CharacterSelectPage({ onSelect, charactersWithData, char
 
       {/* 속성·세팅 캐릭터·정렬을 바꾸면 목록을 통째로 새로 그려 물결 등장을 처음부터 다시 재생합니다.
           (key가 그대로면 남아 있던 카드는 그대로 두고 새로 생긴 카드만 자기 순번만큼 기다렸다 나타나서, 중간중간 빈칸이 보였습니다.) */}
-      <div key={`${element}|${onlySet}|${sort}`} className="char-select__grid">
+      <div key={`${element}|${rarity}|${onlySet}|${sort}`} className="char-select__grid">
         {filtered.map((c, i) => (
           <button
             key={c.id}
