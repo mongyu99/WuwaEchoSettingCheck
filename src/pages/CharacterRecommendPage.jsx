@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FilterGroup } from './EchoBagPage'
 import Modal from '../components/Modal'
@@ -20,7 +20,9 @@ import { weaponBonusesAt } from '../utils/weaponRank'
 import { assetPath } from '../config/assetPath'
 import { gradeOf } from '../utils/echoScore'
 import { loadBag } from '../utils/bagStore'
-import { LAYOUTS, buildForCharacter } from '../utils/characterBuild'
+import { LAYOUTS, TARGET_STATS, buildForCharacter } from '../utils/characterBuild'
+
+const EMPTY_TARGETS = Object.fromEntries(TARGET_STATS.map((label) => [label, '']))
 import './CharacterRecommendPage.css'
 
 /** 추천 칸(가방 에코)을 빌드 체크 에코 모양으로 봅니다(메인 옵션은 고정 수치 줄까지). */
@@ -86,6 +88,18 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
   const [layoutKey, setLayoutKey] = useState('43311')
   const togglePickedSet = (id) => setPickedSets((list) => (list.includes(id) ? list.filter((v) => v !== id) : [...list, id]))
   const customSets = pickedSets.length > 0 ? pickedSets : null
+  // 목표 스탯: "크리티컬 피해 270% 이상"처럼 최종 수치(기본 스탯·무기 포함)를 넣으면 그걸 넘는 조합을 찾습니다. 비우면 사용 안 함.
+  const [targetInputs, setTargetInputs] = useState(EMPTY_TARGETS)
+  const targets = useMemo(() => {
+    const parsed = Object.fromEntries(
+      TARGET_STATS.map((label) => [label, parseFloat(targetInputs[label])]).filter(([, value]) => value > 0),
+    )
+    return Object.keys(parsed).length > 0 ? parsed : null
+  }, [targetInputs])
+  // 입력할 때마다 조합을 다시 찾으므로, 타자가 끊기지 않게 계산은 한 박자 늦게 따라갑니다.
+  const deferredTargets = useDeferredValue(targets)
+  const targetCount = targets ? Object.keys(targets).length : 0
+  const filterCount = pickedSets.length + targetCount
 
   useEffect(() => {
     loadBag()
@@ -96,9 +110,15 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
 
   const characters = useMemo(() => CHARACTERS.filter((c) => !c.upcoming), [])
   const character = characters.find((c) => c.id === characterId) ?? null
+  // 목표 스탯 계산용: 캐릭터 빌드 체크에 저장한 무기(없으면 무기 없이)와 캐릭터 기본 스탯.
+  const loadout = useMemo(() => {
+    if (!character) return null
+    const rec = characterData[character.id]
+    return { baseStats: getCharacterBaseStats(character.id), weapon: getWeapon(rec?.weapon), weaponRank: rec?.weaponRank ?? 1, weaponBonusesAt }
+  }, [character, characterData])
   const build = useMemo(
-    () => (character ? buildForCharacter(character, items, { setIds: customSets, layoutKey }) : null),
-    [character, items, customSets, layoutKey],
+    () => (character ? buildForCharacter(character, items, { setIds: customSets, layoutKey, targets: deferredTargets, loadout }) : null),
+    [character, items, customSets, layoutKey, deferredTargets, loadout],
   )
   // 가방에 있는 세트만 고를 수 있게 보여 줍니다.
   const bagSetIds = useMemo(() => Object.keys(ECHO_SETS).filter((id) => items.some((i) => i.setId === id)), [items])
@@ -145,6 +165,39 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
       selected={pickedSets}
       onToggle={togglePickedSet}
     />
+  )
+
+  // 목표 스탯 칸(필터 서랍 안, 세트 아래).
+  const hasWeapon = !!(character && characterData[character.id]?.weapon)
+  const targetFilter = (
+    <section className="echo-bag__filter-group">
+      <h4>
+        목표 스탯
+        <small>
+          넣은 수치 이상이 되는 조합을 찾아요 · 캐릭터 기본 스탯{hasWeapon ? '·빌드 체크에 저장한 무기' : ''} 포함 최종 수치
+        </small>
+      </h4>
+      <div className="char-rec__targets">
+        {TARGET_STATS.map((label) => (
+          <label key={label} className="char-rec__target">
+            <span>{label}</span>
+            <span className="char-rec__target-input">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.1"
+                placeholder="없음"
+                value={targetInputs[label]}
+                onChange={(e) => setTargetInputs((prev) => ({ ...prev, [label]: e.target.value }))}
+              />
+              <i>% 이상</i>
+            </span>
+          </label>
+        ))}
+      </div>
+      {character && !hasWeapon && <p className="char-rec__target-note">빌드 체크에 무기를 저장하면 무기 스탯까지 더해 계산해요.</p>}
+    </section>
   )
 
 
@@ -283,13 +336,14 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
                 <>
                 <span className="char-rec__set-note">
                   {customSets ? `고른 세트만 사용 (${customSets.length}개)` : '캐릭터 추천 세트 사용'}
+                  {targetCount > 0 && ` · 목표 스탯 ${targetCount}개`}
                 </span>
                 <button
                   type="button"
-                  className={`echo-bag__filter-btn ${customSets ? 'echo-bag__filter-btn--on' : ''}`}
+                  className={`echo-bag__filter-btn ${filterCount > 0 ? 'echo-bag__filter-btn--on' : ''}`}
                   onClick={() => setFilterOpen(true)}
                 >
-                  필터{customSets && <b>{customSets.length}</b>}
+                  필터{filterCount > 0 && <b>{filterCount}</b>}
                 </button>
                 </>
               )}
@@ -326,6 +380,24 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
                 </div>
 
                 {!customSets && !build.setsMet && <p className="char-rec__warn">추천 세트 에코가 모자라요.</p>}
+
+                {/* 목표 스탯: 목표 / 이 조합의 최종 수치. 못 넘으면 가장 가까운 조합이라고 알려 줍니다. */}
+                {build.goal && (
+                  <div className="char-rec__goal">
+                    <ul>
+                      {build.goal.map((g) => (
+                        <li key={g.label} className={g.value + 1e-9 >= g.target ? 'char-rec__goal--ok' : 'char-rec__goal--short'}>
+                          <span>{g.label}</span>
+                          <strong>{g.value.toFixed(1)}%</strong>
+                          <small>
+                            목표 {g.target}%{g.value + 1e-9 < g.target && ` · ${(g.target - g.value).toFixed(1)}% 부족`}
+                          </small>
+                        </li>
+                      ))}
+                    </ul>
+                    {!build.meets && <p className="char-rec__warn">목표를 모두 넘는 조합이 가방에 없어요. 가장 가까운 조합을 보여 드려요.</p>}
+                  </div>
+                )}
 
                 {/* 왼쪽: 추천 에코 5개, 오른쪽: 적용하면 바뀌는 스탯 */}
                 <div className="char-rec__body">
@@ -417,14 +489,25 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
           <aside className="echo-bag__drawer-panel" role="dialog" aria-label="세트 필터">
             <header className="echo-bag__drawer-head">
               <h3>필터</h3>
-              <button type="button" className="echo-bag__drawer-reset" onClick={() => setPickedSets([])} disabled={pickedSets.length === 0}>
+              <button
+                type="button"
+                className="echo-bag__drawer-reset"
+                onClick={() => {
+                  setPickedSets([])
+                  setTargetInputs(EMPTY_TARGETS)
+                }}
+                disabled={filterCount === 0}
+              >
                 초기화
               </button>
               <button type="button" className="modal__close" onClick={() => setFilterOpen(false)} aria-label="닫기">
                 ×
               </button>
             </header>
-            <div className="echo-bag__drawer-body">{setFilter}</div>
+            <div className="echo-bag__drawer-body">
+              {setFilter}
+              {targetFilter}
+            </div>
             <footer className="echo-bag__drawer-foot">
               <button type="button" className="btn btn--primary" onClick={() => setFilterOpen(false)}>
                 적용
