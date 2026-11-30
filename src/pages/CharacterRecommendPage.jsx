@@ -171,7 +171,7 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
   const hasWeapon = !!(character && characterData[character.id]?.weapon)
   const targetFilter = (
     <section className="echo-bag__filter-group">
-      <h4>
+      <h4 className="char-rec__targets-head">
         목표 스탯
         <small>
           넣은 수치 이상이 되는 조합을 찾아요 · 캐릭터 기본 스탯{hasWeapon ? '·빌드 체크에 저장한 무기' : ''} 포함 최종 수치
@@ -292,7 +292,7 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
     <section className="char-rec">
       <header>
         <span className="uploader__eyebrow">추천 세팅</span>
-        <h2>내 가방 에코로 캐릭터 세팅 짜기</h2>
+        <h2>내 가방 에코로 캐릭터 세팅 추천</h2>
         <p className="uploader__hint">
           에코 가방에 모은 에코 중에서, 캐릭터의 메인 에코와 추천 세트를 맞추고 유효 옵션 점수가 가장 높은 5개를 골라드려요.
         </p>

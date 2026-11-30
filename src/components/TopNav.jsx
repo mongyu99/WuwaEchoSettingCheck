@@ -19,6 +19,8 @@ const MENU = [
         // 가방 정리로 모은 에코로 캐릭터마다 5개 조합을 짜 줍니다(가방 정리와 같은 PC 전용 묶음).
         { page: 'recommend', label: '추천 세팅 - 베타', handler: 'onGoToRecommend' },
       ] : []),
+  // 사이클 연습은 모바일로 보며 따라 하는 사람도 있어서 항상 보여 줍니다.
+  { page: 'cycle', label: '사이클 - 베타', handler: 'onGoToCycle' },
   { page: 'events', label: '이벤트 캘린더', handler: 'onGoToEventCalendar' },
   { page: 'eventnote', label: '이벤트 노트', handler: 'onGoToEventNote' },
 ]
