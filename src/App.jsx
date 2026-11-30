@@ -3,6 +3,8 @@ import { SITE_URL, isBuildFlow, pageFromPath, routeOf } from './config/routes'
 import ProcessingOverlay from './components/ProcessingOverlay'
 import TopNav from './components/TopNav'
 import SiteFooter from './components/SiteFooter'
+import ConfirmDialog from './components/ConfirmDialog'
+import { leaveGuardMessage } from './utils/leaveGuard'
 import HomePage from './pages/HomePage'
 import PatchNotesPage from './pages/PatchNotesPage'
 import GuidePage from './pages/GuidePage'
@@ -13,6 +15,7 @@ import EchoBagPage from './pages/EchoBagPage'
 import CharacterRecommendPage from './pages/CharacterRecommendPage'
 import EventNotePage from './pages/EventNotePage'
 import CharacterSelectPage from './pages/CharacterSelectPage'
+import CyclePage from './pages/CyclePage'
 import CapturePage from './pages/CapturePage'
 import EditPage from './pages/EditPage'
 import StatsPage from './pages/StatsPage'
@@ -172,7 +175,8 @@ export default function App() {
       let target = e.state?.page ?? pageFromPath(window.location.pathname) ?? 'home'
       // 수정 화면은 고치던 내용이 이미 저장·취소됐을 수 있어서, 뒤로 가기로는 캡처 화면으로 돌아갑니다.
       if (target === 'edit') target = 'capture'
-      if (e.state?.page !== target) window.history.replaceState({ page: target }, '', window.location.pathname)
+      // 주소의 #… 는 남깁니다(사이클 공유 링크 #c=… 를 같은 화면에서 열 때 지워지지 않게).
+      if (e.state?.page !== target) window.history.replaceState({ page: target }, '', window.location.pathname + window.location.hash)
       startTransition(() => setPage(target))
     }
     window.addEventListener('popstate', onPop)
@@ -384,6 +388,17 @@ export default function App() {
   const goToEventNote = () => navigate('eventnote')
   const goToLiveCheck = () => navigate('live')
   const goToEchoBag = () => navigate('bag')
+  const goToCycle = () => navigate('cycle')
+
+  // 떠나기 전 확인: 지금 화면이 확인을 요청해 두었으면(leaveGuard) 이동 전에 안내창을 띄웁니다.
+  const [pendingLeave, setPendingLeave] = useState(null) // { message, go }
+  const guarded =
+    (fn) =>
+    (...args) => {
+      const message = leaveGuardMessage()
+      if (message) setPendingLeave({ message, go: () => fn(...args) })
+      else fn(...args)
+    }
   // 캐릭터 추천으로 이동. 가방 정리에서 캐릭터를 골라 둔 채로 넘어오면 그 캐릭터를 바로 보여 줍니다.
   const [recommendCharacterId, setRecommendCharacterId] = useState(null)
   const goToRecommend = (characterId = null) => {
@@ -488,6 +503,8 @@ export default function App() {
         return <EchoBagPage onGoToRecommend={goToRecommend} characterEchoes={characterEchoes} />
       case 'eventnote':
         return <EventNotePage />
+      case 'cycle':
+        return <CyclePage />
       case 'events':
         return <EventCalendarPage />
       case 'home':
@@ -500,15 +517,16 @@ export default function App() {
     <>
       <TopNav
         currentPage={page}
-        onGoHome={goHome}
-        onGoToCharacterList={goToCharacters}
-        onGoToPatchNotes={goToPatchNotes}
-        onGoToGuide={goToGuide}
-        onGoToEventCalendar={goToEventCalendar}
-        onGoToEventNote={goToEventNote}
-        onGoToLiveCheck={goToLiveCheck}
-        onGoToEchoBag={goToEchoBag}
-        onGoToRecommend={goToRecommend}
+        onGoHome={guarded(goHome)}
+        onGoToCharacterList={guarded(goToCharacters)}
+        onGoToPatchNotes={guarded(goToPatchNotes)}
+        onGoToGuide={guarded(goToGuide)}
+        onGoToEventCalendar={guarded(goToEventCalendar)}
+        onGoToEventNote={guarded(goToEventNote)}
+        onGoToLiveCheck={guarded(goToLiveCheck)}
+        onGoToEchoBag={guarded(goToEchoBag)}
+        onGoToRecommend={guarded(goToRecommend)}
+        onGoToCycle={goToCycle}
         theme={theme}
         onToggleTheme={toggleTheme}
         characterData={stripPreviewUrls(characterData)}
@@ -526,8 +544,21 @@ export default function App() {
           </div>
         </main>
 
-        <SiteFooter onOpenInfo={goToInfo} />
+        <SiteFooter onOpenInfo={guarded(goToInfo)} />
       </div>
+
+      <ConfirmDialog
+        open={pendingLeave !== null}
+        message={pendingLeave?.message}
+        confirmLabel="나가기"
+        cancelLabel="머무르기"
+        onConfirm={() => {
+          const { go } = pendingLeave
+          setPendingLeave(null)
+          go()
+        }}
+        onCancel={() => setPendingLeave(null)}
+      />
     </>
   )
 }
