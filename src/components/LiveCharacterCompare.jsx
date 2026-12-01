@@ -125,7 +125,7 @@ export default function LiveCharacterCompare({ character, echo, hasEcho = false,
       </div>
 
       {sameIndex >= 0 && (
-        <p className="live-compare__same">
+        <p className="live-compare__same-note">
           {character.name} 에코 {sameIndex + 1}와 옵션이 똑같아요. 같은 에코라면 게임에서는 두 자리에 동시에 낄 수 없어요.
         </p>
       )}
