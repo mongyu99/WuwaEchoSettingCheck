@@ -283,50 +283,98 @@ function WeaponPickerModal({ open, onClose, onSelect, options, recommendedIds })
   )
 }
 
-// 에코 세트 조합을 직접 조립하는 팝업입니다. 위쪽은 캐릭터에게 등록된 추천 조합을 한 번에 통째로
-// 적용하는 버튼들이고(presetEntries), 아래쪽은 세트 하나를 지금 조합에 추가하는 줄들입니다
-// (addableSets) — 세트마다 2세트/5세트로 줄을 나누지 않고, 한 줄에 세트 하나당 실제로 정의된
-// 단계(1세트 전용/2·5세트 등, 남은 자리 수에 맞는 것만) 버튼을 오른쪽에 나열합니다.
-function EchoComboPickerModal({ open, onClose, onSelectPreset, onAddPart, presetEntries, addableSets }) {
+// 에코 세트 조합을 직접 조립하는 팝업입니다.
+// 맨 위: 지금 조합(무엇을 골랐는지, 하나씩 빼기) → 추천 조합(한 번에 통째로 적용) → 세트 추가.
+// 세트 추가 목록은 이미 고른 세트도 사라지지 않고 "사용 중"으로 남겨, 고른 게 어디 갔는지 헷갈리지 않게 합니다.
+// 남은 자리(5개 기준)보다 큰 단계 버튼은 꺼 둡니다.
+const sameCombo = (a, b) =>
+  a.length === b.length && a.every((p) => b.some((q) => q.setId === p.setId && q.pieceCount === p.pieceCount))
+
+function EchoComboPickerModal({ open, onClose, onSelectPreset, onAddPart, onRemovePart, presetEntries, setOptions, comboParts, remainingPieces }) {
   return (
-    <Modal wide open={open} title="에코 세트 조합" onClose={onClose}>
-      {presetEntries.length > 0 && (
-        <>
-          <p className="picker-section-title">추천 조합 (한 번에 적용)</p>
-          {presetEntries.map(({ combo }, i) => (
-            <button key={i} className="picker-item picker-item--simple" onClick={() => onSelectPreset(combo)}>
-              <div className="picker-item__body">
-                {combo.map((p) => {
-                  const set = getEchoSet(p.setId)
-                  return (
-                    <span key={p.setId} className="picker-item__combo-part">
-                      {set?.icon && <img src={set.icon} alt="" className="picker-item__icon" />}
-                      {set?.name ?? p.setId}
-                      <span className="picker-item__tier-btn">{p.pieceCount}세트</span>
-                    </span>
-                  )
-                })}
-              </div>
-              <span className="picker-item__tag">추천</span>
-            </button>
-          ))}
-        </>
-      )}
-      <p className="picker-section-title">세트 추가</p>
-      {addableSets.length === 0 && <p className="uploader__hint">더 추가할 수 있는 세트가 없어요(5세트 가득 참).</p>}
-      {addableSets.map(({ setId, name, icon, tiers }) => (
-        <div key={setId} className="picker-item picker-item--addable">
-          {icon && <img src={icon} alt={name} className="picker-item__icon" />}
-          <span>{name}</span>
-          <div className="picker-item__tier-group">
-            {tiers.map((tier) => (
-              <button key={tier} className="picker-item__tier-btn" onClick={() => onAddPart(setId, tier)}>
-                {tier}세트
-              </button>
-            ))}
+    <Modal wide open={open} title="에코 세트 조합" onClose={onClose} className="modal--echo-combo">
+      <section className="combo-picker__section combo-picker__section--current">
+        <p className="picker-section-title">현재 조합 ({5 - remainingPieces}/5)</p>
+        {comboParts.length === 0 ? (
+          <p className="uploader__hint">선택된 에코 세트가 없어요. 아래에서 골라 주세요.</p>
+        ) : (
+          <div className="combo-picker__current">
+            {comboParts.map(({ setId, pieceCount }) => {
+              const set = getEchoSet(setId)
+              return (
+                <span key={setId} className="combo-picker__chip">
+                  {set?.icon && <img src={set.icon} alt="" />}
+                  <span className="combo-picker__name">{set?.name ?? setId}</span>
+                  <em>{pieceCount}세트</em>
+                  <button type="button" onClick={() => onRemovePart(setId)} aria-label={`${set?.name ?? setId} 빼기`} title="빼기">
+                    ×
+                  </button>
+                </span>
+              )
+            })}
           </div>
+        )}
+      </section>
+
+      {presetEntries.length > 0 && (
+        <section className="combo-picker__section">
+          <p className="picker-section-title">추천 조합 (한 번에 적용)</p>
+          <div className="combo-picker__presets">
+            {presetEntries.map(({ combo }, i) => {
+              const applied = sameCombo(combo, comboParts)
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`combo-picker__preset ${applied ? 'combo-picker__preset--on' : ''}`}
+                  onClick={() => onSelectPreset(combo)}
+                >
+                  {combo.map((p) => {
+                    const set = getEchoSet(p.setId)
+                    return (
+                      <span key={p.setId} className="combo-picker__part">
+                        {set?.icon && <img src={set.icon} alt="" />}
+                        <span className="combo-picker__name">{set?.name ?? p.setId}</span>
+                        <em>{p.pieceCount}세트</em>
+                      </span>
+                    )
+                  })}
+                  <span className="combo-picker__tag">{applied ? '적용 중' : '추천'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="combo-picker__section">
+        <p className="picker-section-title">세트 추가 {remainingPieces === 0 && '· 5개가 다 찼어요. 위에서 하나를 빼면 추가할 수 있어요.'}</p>
+        <div className="combo-picker__sets">
+          {setOptions.map(({ setId, name, icon, tiers, usedCount }) => (
+            <div key={setId} className={`combo-picker__set ${usedCount ? 'combo-picker__set--used' : ''}`}>
+              {icon && <img src={icon} alt="" />}
+              <span className="combo-picker__name">{name}</span>
+              <div className="combo-picker__tiers">
+                {usedCount ? (
+                  <span className="combo-picker__used">사용 중 · {usedCount}세트</span>
+                ) : (
+                  tiers.map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      className="picker-item__tier-btn"
+                      disabled={tier > remainingPieces}
+                      onClick={() => onAddPart(setId, tier)}
+                    >
+                      {tier}세트
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </section>
     </Modal>
   )
 }
@@ -878,6 +926,16 @@ export default function StatsPage({
       tiers: Object.keys(set.pieces).map(Number).filter((tier) => tier <= remainingPieces).sort((a, b) => a - b),
     }))
     .filter((s) => s.tiers.length > 0)
+  // 팝업의 "세트 추가" 목록: 전체 세트(최근 등록 순). 이미 고른 세트는 빼지 않고 사용 중으로 표시합니다.
+  const setOptions = Object.entries(ECHO_SETS)
+    .reverse()
+    .map(([id, set]) => ({
+      setId: id,
+      name: set.name,
+      icon: set.icon,
+      tiers: Object.keys(set.pieces).map(Number).sort((a, b) => a - b),
+      usedCount: comboParts.find((p) => p.setId === id)?.pieceCount ?? 0,
+    }))
   // 캐릭터에게 등록된 추천 조합을 한 번에 통째로 적용하는 퀵 버튼 목록입니다.
   const presetEntries = (recommendedCombos ?? []).map((c) => ({ combo: c }))
   const addEchoSetPart = (setId, pieceCount) => onSetEchoParts([...comboParts, { setId, pieceCount }])
@@ -1620,8 +1678,11 @@ export default function StatsPage({
         onClose={() => setComboModalOpen(false)}
         onSelectPreset={(presetCombo) => { applyEchoPreset(presetCombo); setComboModalOpen(false) }}
         onAddPart={addEchoSetPart}
+        onRemovePart={removeEchoSetPart}
         presetEntries={presetEntries}
-        addableSets={addableSets}
+        setOptions={setOptions}
+        comboParts={comboParts}
+        remainingPieces={remainingPieces}
       />
       {mainEchoIds.length > 1 && (
         <MainEchoPickerModal

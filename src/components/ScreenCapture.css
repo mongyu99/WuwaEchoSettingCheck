@@ -86,3 +86,105 @@
 .screen-capture .uploader__notes b {
   color: var(--text-primary, #fff);
 }
+
+/* 게임 위에 띄우는 에코 캡처 작은 창(PiP) */
+.capture-pip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 12px;
+  color: var(--ww-ink, #e8e8e8);
+  font-family: var(--font-body, sans-serif);
+  font-size: 13px;
+}
+
+.capture-pip__status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+
+.capture-pip__live {
+  font-size: 12px;
+  color: var(--ww-muted, #999);
+}
+
+.capture-pip__live--on {
+  color: #e05252;
+}
+
+.capture-pip__flash {
+  position: absolute;
+  right: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(20, 160, 90, 0.95);
+  color: #fff;
+  font-weight: 700;
+  opacity: 0;
+  animation: capture-pip-flash 0.9s ease-out;
+}
+
+@keyframes capture-pip-flash {
+  0% { opacity: 0; transform: scale(0.85); }
+  12% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.capture-pip__count {
+  margin: 0;
+  text-align: center;
+  font-size: 16px;
+  color: var(--ww-muted, #999);
+}
+
+.capture-pip__count b {
+  font-size: 40px;
+  color: var(--accent-wave, #6ee7f9);
+}
+
+.capture-pip__shot {
+  height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent-wave, #6ee7f9);
+  color: #06131a;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.capture-pip__shot:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.capture-pip__done {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ww-muted, #999);
+}
+
+.capture-pip__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-pip__thumbs img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+

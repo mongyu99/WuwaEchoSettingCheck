@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { pipSupported, usePipWindow } from './BagPipPanel'
 import { FIXED_REGIONS } from '../config/regions'
 import { canvasToBlob, cropNormalizedImage, normalizeImage, preprocessForOcr } from '../utils/image'
 import { buildStatsFromLines, createOcrSession, snapSubStatsToCatalog } from '../utils/ocr'
@@ -66,14 +68,17 @@ export function findGameArea(ctx, width, height) {
  * onCapture(file): 캡처한 장면을 PNG File로 넘깁니다(파일 업로드와 같은 처리를 탑니다).
  * remaining: 더 올릴 수 있는 장 수. 0이면 캡처 버튼을 끕니다.
  * auto: 화면이 멈췄을 때 새 에코가 보이면 알아서 캡처합니다.
+ * captures: 지금까지 캡처한 사진 목록([{ id, dataUrl, error }]) — 게임 위 작은 창(PiP)에 보여 줍니다.
  */
-export default function ScreenCapture({ onCapture, remaining, auto = false }) {
+export default function ScreenCapture({ onCapture, remaining, auto = false, captures = [] }) {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const [sharing, setSharing] = useState(false)
   const [count, setCount] = useState(0)
   const [flash, setFlash] = useState(false)
   const [error, setError] = useState(null)
+  // 게임 위에 띄우는 작은 창: 캡처할 때마다 게임에서 알트탭 하지 않고 몇 장 찍혔는지 볼 수 있게.
+  const pip = usePipWindow('명체크 · 에코 캡처', { width: 300, height: 380 })
 
   const stop = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -212,6 +217,11 @@ export default function ScreenCapture({ onCapture, remaining, auto = false }) {
           >
             {remaining > 0 ? `캡처 · ${remaining}장 남음` : '캡처를 완료했어요.'}
           </button>
+          {pipSupported && (
+            <button type="button" className="btn btn--ghost" onClick={pip.pipWindow ? pip.close : pip.open}>
+              {pip.pipWindow ? '작은 창 닫기' : '작은 창 띄우기'}
+            </button>
+          )}
           <button type="button" className="btn btn--ghost" onClick={stop}>
             공유 중지
           </button>
@@ -232,6 +242,56 @@ export default function ScreenCapture({ onCapture, remaining, auto = false }) {
         <li><b>덩치가 큰 에코</b>는 인식이 안 되거나 틀리게 읽힐 수 있어요. 인식 결과를 꼭 확인하고, 틀린 곳은 직접 고쳐 주세요.</li>
       </ul>
       {error && <p className="screen-capture__error">{error}</p>}
+      {pip.pipWindow &&
+        createPortal(
+          <CapturePip
+            sharing={sharing}
+            auto={auto}
+            count={count}
+            remaining={remaining}
+            captures={captures.filter((c) => !c.error && c.dataUrl)}
+            onCapture={capture}
+          />,
+          pip.pipWindow.document.body,
+        )}
+    </div>
+  )
+}
+
+/** 작은 창 내용: 상태, 몇 장 찍었는지, 캡처 반짝임, (PC 공유면) 캡처 버튼, 찍은 사진 썸네일. */
+function CapturePip({ sharing, auto, count, remaining, captures, onCapture }) {
+  const total = captures.length + remaining
+  return (
+    <div className="capture-pip">
+      <div className="capture-pip__status">
+        <span className={`capture-pip__live ${sharing ? 'capture-pip__live--on' : ''}`}>
+          {!sharing ? '공유 꺼짐' : auto ? '● 자동 캡처 중' : '● 공유 중'}
+        </span>
+        {count > 0 && (
+          <span key={count} className="capture-pip__flash">
+            ✓ 캡처됨
+          </span>
+        )}
+      </div>
+      <p className="capture-pip__count">
+        <b>{captures.length}</b> / {total}
+      </p>
+      {remaining > 0 ? (
+        !auto && (
+          <button type="button" className="capture-pip__shot" onClick={onCapture} disabled={!sharing}>
+            캡처
+          </button>
+        )
+      ) : (
+        <p className="capture-pip__done">다 찍었어요. 사이트에서 검토하기를 눌러 주세요.</p>
+      )}
+      <ul className="capture-pip__thumbs">
+        {captures.map((c) => (
+          <li key={c.id}>
+            <img src={c.dataUrl} alt="" />
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

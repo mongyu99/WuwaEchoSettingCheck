@@ -2360,3 +2360,199 @@
     margin-bottom: 6px;
   }
 }
+
+/* ── 에코 세트 조합 팝업 ───────────────────────────────────────────
+   넓은 팝업 기본(큰 아이콘 카드 격자) 대신, 구간별로 줄을 쌓고 아이콘은 작게 씁니다. */
+.modal--echo-combo .modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.combo-picker__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.combo-picker__section .picker-section-title {
+  margin: 0;
+}
+
+.combo-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.modal--echo-combo img {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.modal--echo-combo em {
+  flex-shrink: 0;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ww-gold);
+}
+
+/* 현재 조합: 고른 세트 칩 + 빼기(×) */
+.combo-picker__current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.combo-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--accent-wave);
+  border-radius: 999px;
+  background: var(--bg-surface-raised);
+}
+
+.combo-picker__chip button {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.combo-picker__chip button:hover {
+  background: var(--ww-row-hover);
+  color: var(--score-low);
+}
+
+/* 추천 조합: 한 줄에 세트들을 가로로 */
+.combo-picker__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.combo-picker__preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: var(--bg-surface-raised);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.combo-picker__preset:hover {
+  border-color: var(--accent-wave);
+}
+
+.combo-picker__preset--on {
+  border-color: var(--accent-wave);
+  background: color-mix(in srgb, var(--accent-wave) 8%, var(--bg-surface-raised));
+}
+
+.combo-picker__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.combo-picker__tag {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--score-low);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--score-low);
+}
+
+.combo-picker__preset--on .combo-picker__tag {
+  border-color: var(--accent-wave);
+  color: var(--accent-wave);
+}
+
+/* 세트 추가: 세트 한 줄(아이콘·이름·단계 버튼), 넓은 화면에서는 여러 칸 */
+.combo-picker__sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
+}
+
+.combo-picker__set {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: var(--bg-surface-raised);
+}
+
+.combo-picker__set--used {
+  border-color: var(--accent-wave);
+}
+
+.combo-picker__tiers {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.combo-picker__tiers .picker-item__tier-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.combo-picker__tiers .picker-item__tier-btn:disabled:hover {
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.combo-picker__used {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-wave);
+}
+
+@media (max-width: 700px) {
+  .combo-picker__sets {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 현재 조합은 목록을 내려도 위에 붙어 있게(무엇을 골랐는지 계속 보이도록). 팝업 카드 안쪽 여백(20px)만큼 위로 붙입니다. */
+.modal--echo-combo .combo-picker__section--current {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  margin: -6px -20px 0;
+  padding: 6px 20px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+}

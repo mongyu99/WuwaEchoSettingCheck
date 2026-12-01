@@ -145,6 +145,22 @@ export function cropNormalizedImage(dataUrl, cropPx) {
 }
 
 /**
+ * 이미지를 factor배로 키운 PNG Blob을 돌려줍니다. 작은 글자를 OCR 하기 전에 씁니다.
+ */
+export async function scaleImageBlob(blob, factor) {
+  if (factor === 1) return blob
+  const bmp = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * factor)
+  canvas.height = Math.round(bmp.height * factor)
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  bmp.close?.()
+  return canvasToBlob(canvas)
+}
+
+/**
  * OCR 인식용으로만 쓰는 전처리본을 만듭니다. 그레이스케일로 바꾸고 대비를 강하게 줘서,
  * 캐릭터 렌더링 같은 배경이 패널 뒤로 비칠 때 생기는 잡음을 줄이고 글자를 도드라지게 합니다.
  * 화면 표시용(미리보기)이나 노란색 하이라이트 판별에는 원본 컬러 이미지를 그대로 써야 합니다.
