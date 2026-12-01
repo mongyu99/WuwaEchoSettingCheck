@@ -265,3 +265,66 @@
 .uploader__notes b {
   color: var(--text-primary, #fff);
 }
+
+/* 화면 공유(PC 공유·자동 캡처): 왼쪽 미리보기, 오른쪽 캡처한 사진 */
+.uploader__share-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px;
+  align-items: start;
+}
+
+.uploader__side {
+  position: sticky;
+  top: calc(var(--top-nav-height) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-surface-raised);
+}
+
+.uploader__side-title {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.uploader__side-title b {
+  font-size: 16px;
+  color: var(--accent-wave);
+}
+
+.uploader__side-empty {
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.uploader__side .uploader__review {
+  width: 100%;
+  margin: 0;
+}
+
+.uploader__side .uploader__list {
+  margin: 0;
+}
+
+.uploader__side .uploader__item {
+  background: var(--bg-surface);
+}
+
+@media (max-width: 900px) {
+  .uploader__share-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .uploader__side {
+    position: static;
+  }
+}
+

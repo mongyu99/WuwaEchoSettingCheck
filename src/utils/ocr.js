@@ -75,6 +75,8 @@ function guessLabelFromValue(valueText, used) {
   return ''
 }
 
+const DAMAGE_BONUS_LABELS = ['일반 공격 피해 보너스%', '강공격 피해 보너스%', '공명 스킬 피해 보너스%', '공명 해방 피해 보너스%']
+
 /**
  * 부옵션은 이제 자유 입력이 아니라 정해진 목록에서 클릭으로 고르는 방식입니다. OCR로 읽은
  * 라벨/값을 카탈로그(SUB_STAT_OPTIONS)에서 가장 가까운 조합으로 스냅합니다. 확신이 안 서면
@@ -89,12 +91,35 @@ export function snapSubStatsToCatalog(subStats) {
     const pool = SUB_STAT_NAMES.filter((n) => n.endsWith('%') === isPercent)
     const poolBase = pool.map((n) => n.replace(/%$/, ''))
     const matchedBase = closestMatch(base, poolBase)
-    return matchedBase ? pool[poolBase.indexOf(matchedBase)] : ''
+    if (!matchedBase) return { label: '', dist: Infinity }
+    return { label: pool[poolBase.indexOf(matchedBase)], dist: levenshtein(base.replace(/\s+/g, ''), matchedBase.replace(/\s+/g, '')) }
   }
-  const labels = subStats.map(matchLabel)
-  // 한 에코에 같은 서브 옵션은 두 번 나오지 않으므로, 이미 읽힌 옵션은 아래 추정 후보에서 뺍니다.
+  const matches = subStats.map(matchLabel)
+  // 한 에코에 같은 서브 옵션은 두 번 나오지 않습니다. 두 줄이 같은 옵션으로 읽히면(예: 깨진 "AZ 피해 보너스"가 강공격으로)
+  // 글자가 더 가까운 줄만 그 옵션으로 두고, 나머지 줄은 아래에서 다시 정합니다.
+  // 글자 거리가 같으면 수치가 그 옵션에 실제로 있는 값인 줄(예: "공격력 50" > "공격력 0")을, 그것도 같으면 위 줄을 남깁니다.
+  const validValue = (i) => {
+    const v = parseFloat(subStats[i].valueText)
+    return (SUB_STAT_OPTIONS[matches[i].label] ?? []).some((o) => Math.abs(o - v) < 0.05) ? 0 : 1
+  }
+  const rank = (i) => [matches[i].dist, validValue(i), i]
+  const before = (j, i) => {
+    const [a, b] = [rank(j), rank(i)]
+    return a[0] !== b[0] ? a[0] < b[0] : a[1] !== b[1] ? a[1] < b[1] : a[2] < b[2]
+  }
+  const labels = matches.map(({ label }, i) => (label && matches.some((m, j) => j !== i && m.label === label && before(j, i)) ? '' : label))
+  // "○○ 피해 보너스"인데 앞 글자가 깨져 못 읽은 줄: 피해 보너스 4종 중 아직 안 나온 것이 하나뿐이면 그걸로 봅니다.
+  // (공명 해방은 줄 배경이 밝게 강조될 때 "AZ", "sat"처럼 자주 깨집니다.) 앞에 "공명"이 읽혔으면 공명 스킬/해방으로 좁힙니다.
+  for (let i = 0; i < subStats.length; i++) {
+    if (labels[i]) continue
+    const text = `${subStats[i].raw ?? ''} ${subStats[i].label}`.replace(/\s+/g, '')
+    if (!/피해보너?|해보너스/.test(text) || !subStats[i].valueText.includes('%')) continue
+    let candidates = DAMAGE_BONUS_LABELS.filter((l) => !labels.includes(l))
+    if (candidates.length > 1 && /공명|명/.test(text)) candidates = candidates.filter((l) => l.startsWith('공명'))
+    if (candidates.length === 1) labels[i] = candidates[0]
+  }
+  // 이미 읽힌 옵션은 아래 수치 기반 추정 후보에서 뺍니다.
   const used = new Set(labels.filter(Boolean))
-
   return subStats.map((s, i) => {
     const label = labels[i] || guessLabelFromValue(s.valueText, used)
 

@@ -73,6 +73,24 @@ export default function ImageUploader({ onExtractAll, isProcessing, progress }) 
     setItems(next)
   }
 
+  // 올린·캡처한 사진 목록(스크린샷은 아래, 화면 공유는 오른쪽 칸에 보여 줍니다).
+  const itemList = items.length > 0 && (
+    <ul className="uploader__list">
+      {items.map((it) => (
+        <li key={it.id} className={`uploader__item ${it.error ? 'uploader__item--error' : ''}`}>
+          {it.dataUrl && <img src={it.dataUrl} alt={it.name} />}
+          <div className="uploader__item-info">
+            <span className="uploader__item-name">{it.name}</span>
+            {it.error && <span className="uploader__item-error">{it.error}</span>}
+          </div>
+          <button className="uploader__item-remove" onClick={() => removeItem(it.id)} aria-label="사진 제거">
+            ×
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+
   const handleDrop = (e) => {
     e.preventDefault()
     if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files)
@@ -111,24 +129,34 @@ export default function ImageUploader({ onExtractAll, isProcessing, progress }) 
         </div>
       )}
 
+      {/* 화면 공유: 왼쪽 미리보기, 오른쪽 캡처한 사진과 검토하기(아래에 두면 화면을 내려야 보여서) */}
       {(mode === 'share' || mode === 'auto') && (
-        <>
+        <div className="uploader__share-layout">
           <ScreenCapture
             onCapture={(file) => addFiles([file], { extract: false })}
             remaining={MAX_IMAGES - items.length}
             auto={mode === 'auto'}
+            captures={items}
           />
-          {items.some((it) => !it.error) && (
-            <button
-              type="button"
-              className="btn btn--primary uploader__review"
-              disabled={isProcessing}
-              onClick={() => runExtraction(items.filter((it) => !it.error))}
-            >
-              {items.filter((it) => !it.error).length}장 검토하기
-            </button>
-          )}
-        </>
+          <aside className="uploader__side">
+            <p className="uploader__side-title">
+              캡처한 사진 <b>{items.filter((it) => !it.error).length}</b> / {MAX_IMAGES}
+            </p>
+            {items.some((it) => !it.error) ? (
+              <button
+                type="button"
+                className="btn btn--primary uploader__review"
+                disabled={isProcessing}
+                onClick={() => runExtraction(items.filter((it) => !it.error))}
+              >
+                {items.filter((it) => !it.error).length}장 검토하기
+              </button>
+            ) : (
+              <p className="uploader__side-empty">캡처하면 여기에 쌓여요.</p>
+            )}
+            {itemList}
+          </aside>
+        </div>
       )}
 
       {mode === 'upload' && items.length < MAX_IMAGES && (
@@ -161,22 +189,7 @@ export default function ImageUploader({ onExtractAll, isProcessing, progress }) 
         </ul>
       )}
 
-      {items.length > 0 && (
-        <ul className="uploader__list">
-          {items.map((it) => (
-            <li key={it.id} className={`uploader__item ${it.error ? 'uploader__item--error' : ''}`}>
-              {it.dataUrl && <img src={it.dataUrl} alt={it.name} />}
-              <div className="uploader__item-info">
-                <span className="uploader__item-name">{it.name}</span>
-                {it.error && <span className="uploader__item-error">{it.error}</span>}
-              </div>
-              <button className="uploader__item-remove" onClick={() => removeItem(it.id)} aria-label="사진 제거">
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {mode === 'upload' && itemList}
 
       <Modal open={!!errorNotice} title="사진을 인식하지 못했어요" onClose={() => setErrorNotice(null)}>
         {errorNotice?.map((f, i) => (

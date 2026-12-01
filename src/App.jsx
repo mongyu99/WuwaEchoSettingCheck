@@ -31,7 +31,7 @@ import {
   inferCostFromMainStats,
 } from './utils/ocr'
 import { detectHighlightedLines } from './utils/highlight'
-import { preprocessForOcr, MAX_IMAGES } from './utils/image'
+import { preprocessForOcr, scaleImageBlob, MAX_IMAGES } from './utils/image'
 import { prepareImageForExtraction } from './utils/pipeline'
 import { saveState, loadState } from './utils/persist'
 import { getEchoCost } from './utils/ocr'
@@ -226,13 +226,16 @@ export default function App() {
     updateRecordForCurrent((rec) => ({ ...rec, baseStats: { ...rec.baseStats, ...partial } }))
   }
 
+  const SUB_OCR_SCALE = 2
   /** 크롭된 이미지 3종(메인/서브 스탯, 미리보기)으로부터 결과 카드 하나를 만듭니다. */
   const buildEchoFromCrops = async (id, crops, previewUrl) => {
     try {
       const [costPre, mainPre, subPre] = await Promise.all([
         crops.cost ? preprocessForOcr(crops.cost) : Promise.resolve(null),
         preprocessForOcr(crops.mainStat),
-        preprocessForOcr(crops.subStat),
+        // 서브 옵션은 2배로 키워서 읽습니다. 1배에서는 밝게 강조된 줄의 9를 1·3으로 잘못 읽는 일이 잦았습니다
+        // (빌드 체크 샘플 13장 중 5줄: 7.9%→7.1%, 6.9%→6.3%. 2배로는 5줄 모두 맞음).
+        scaleImageBlob(crops.subStat, SUB_OCR_SCALE).then(preprocessForOcr),
       ])
       const [costRaw, mainRaw, subResult] = await Promise.all([
         costPre ? extractText(costPre) : Promise.resolve(''),
@@ -241,7 +244,11 @@ export default function App() {
       ])
 
       const { stats: subStatsRaw, kept } = buildStatsFromLines(subResult.lines)
-      const highlights = await detectHighlightedLines(crops.subStat, kept)
+      // 줄 위치(bbox)는 키운 그림 기준이라, 원본 크기 그림에서 강조 여부를 볼 때는 다시 줄여 줍니다.
+      const keptAtOriginal = kept.map((l) =>
+        l.bbox ? { ...l, bbox: Object.fromEntries(Object.entries(l.bbox).map(([k, v]) => [k, v / SUB_OCR_SCALE])) } : l,
+      )
+      const highlights = await detectHighlightedLines(crops.subStat, keptAtOriginal)
       const subStats = snapSubStatsToCatalog(
         subStatsRaw.map((s, i) => ({ ...s, highlighted: !!highlights[i] })).slice(0, 5),
       )

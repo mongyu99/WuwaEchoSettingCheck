@@ -11,12 +11,12 @@ export const SITE_NAME = '명체크'
 const DEFAULT_DESCRIPTION = '명조 에코 스크린샷으로 점수를 매기고, 게임 화면을 공유하면 에코가 뜰 때마다 바로 비교해 주는 사이트예요.'
 
 export const ROUTES = [
-  { page: 'home', path: '/', title: '명체크 | 실시간 에코 강화 확률 계산기', description: DEFAULT_DESCRIPTION },
-  { page: 'characters', path: '/build', title: '캐릭터 빌드 체크 - 명체크', description: '명조 캐릭터 에코 스크린샷을 올리면 서브 옵션을 읽어 점수와 최종 스탯, 교체 우선순위를 알려 줘요.' },
+  { page: 'home', path: '/', title: '명조 에코 점수 강화 확률 계산기 | 명체크', description: DEFAULT_DESCRIPTION },
+  { page: 'characters', path: '/build', title: '명조 캐릭터 에코 점수 빌드 체크 | 명체크', description: '명조 캐릭터 에코 스크린샷을 올리면 서브 옵션을 읽어 점수와 최종 스탯, 교체 우선순위를 알려 줘요.' },
   { page: 'live', path: '/live-check', title: '실시간 에코 체크 - 명체크', description: '게임 화면을 공유해 두면 에코를 강화할 때마다 옵션을 읽어, 지금 세팅보다 좋은지 바로 비교해 줘요.' },
   { page: 'bag', path: '/echo-bag', title: '에코 가방 스캔 - 명체크', description: '화면을 공유한 채 에코 가방을 넘기면 강화 완료된 에코를 한 번에 읽어 정리해 줘요.' },
-  { page: 'recommend', path: '/recommend', title: '캐릭터 에코 추천 - 명체크', description: '에코 가방에 모은 에코 중에서 캐릭터의 메인 에코와 추천 세트를 맞추고, 점수가 가장 높은 5개를 골라 줘요.' },
-  { page: 'cycle', path: '/cycle', title: '사이클 연습 - 명체크', description: '명조 딜 사이클을 버튼으로 만들어 저장하고, 작은 창으로 띄워 게임 옆에서 보며 손에 익혀요.' },
+  { page: 'recommend', path: '/recommend', title: '명조 에코 세팅 추천 | 명체크', description: '에코 가방에 모은 에코 중에서 캐릭터의 메인 에코와 추천 세트를 맞추고, 점수가 가장 높은 5개를 골라 줘요.' },
+  { page: 'cycle', path: '/cycle', title: '명조 딜 사이클 가이드 | 명체크', description: '명조 딜 사이클을 버튼으로 만들어 저장하고, 작은 창으로 띄워 게임 옆에서 보며 손에 익혀요.' },
   { page: 'events', path: '/event-calendar', title: '명조 이벤트 캘린더 - 명체크', description: '명조 진행 중인 이벤트와 이번 버전 이벤트 노트를 한곳에서 봐요.' },
   { page: 'eventnote', path: '/event-note', title: '명조 이벤트 일정 - 명체크', description: '명조 진행 중이거나 예정된 이벤트 일정을 타임라인으로 한눈에 봐요.' },
   { page: 'patchnotes', path: '/patch-notes', title: '업데이트 내역 - 명체크', description: '명체크에 새로 생긴 기능과 바뀐 점이에요.' },
