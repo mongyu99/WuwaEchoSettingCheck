@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useRef, useState } from 'react'
-import { SITE_URL, isBuildFlow, pageFromPath, routeOf } from './config/routes'
+import { SITE_URL, characterDescription, characterIdFromPath, characterPath, characterTitle, isBuildFlow, pageFromPath, routeOf } from './config/routes'
 import ProcessingOverlay from './components/ProcessingOverlay'
 import TopNav from './components/TopNav'
 import SiteFooter from './components/SiteFooter'
@@ -73,6 +73,9 @@ function normalizeRecord(rec) {
 
 const saved = loadState()
 const savedCharacter = saved?.characterId ? CHARACTERS.find((c) => c.id === saved.characterId) ?? null : null
+// /build/<id> 주소로 들어오면 그 캐릭터를 바로 엽니다(검색·공유 링크).
+const findCharacter = (id) => (id ? CHARACTERS.find((c) => c.id === id && !c.upcoming) ?? null : null)
+const pathCharacter = findCharacter(characterIdFromPath(window.location.pathname))
 
 /**
  * echo.previewUrl은 사진 전체를 base64로 담고 있어서 용량이 큽니다. 캐릭터를 여러 명 쓰다 보면
@@ -110,11 +113,18 @@ export default function App() {
     // 수정 중인 에코는 메모리에만 있어 새로고침하면 사라지므로, 캡처 화면으로 돌아갑니다.
     if (savedPage === 'edit') savedPage = 'capture'
     const fromPath = pageFromPath(window.location.pathname)
+    if (pathCharacter) {
+      // 같은 캐릭터를 보던 중 새로고침이면 보던 화면, 아니면 저장된 에코가 있으면 결과·없으면 캡처 화면
+      if (isBuildFlow(savedPage) && saved?.characterId === pathCharacter.id) return savedPage
+      return normalizeRecord(saved?.characterData?.[pathCharacter.id] ?? {}).echoes.length > 0 ? 'stats' : 'capture'
+    }
+    // 없는(또는 출시 전) 캐릭터 주소면 캐릭터 목록으로
+    if (characterIdFromPath(window.location.pathname)) return 'characters'
     if (fromPath === 'characters' && isBuildFlow(savedPage)) return savedPage
     if (fromPath) return fromPath
     return window.location.pathname.startsWith('/auth/') ? savedPage : 'home'
   }) // home | characters | patchnotes | events | capture | edit | stats
-  const [character, setCharacter] = useState(savedCharacter)
+  const [character, setCharacter] = useState(pathCharacter ?? savedCharacter)
   // 캐릭터 id별로 에코/무기/에코세트조합/기초스탯을 따로 보관합니다: { [characterId]: { echoes, weapon, echoParts, baseStats } }
   const [characterData, setCharacterData] = useState(saved?.characterData ?? {})
   // 캡처 후 수정 화면에서 고치는 중인 에코입니다. 메모리에만 두고, "완료"를 눌러야 characterData에 저장됩니다.
@@ -157,27 +167,41 @@ export default function App() {
   // 화면이 바뀌면 주소·탭 제목·검색 설명을 맞춥니다. 뒤로 가기로 온 화면은 기록에 이미 있어서(state.page가 같음) 또 쌓지 않습니다.
   const firstSync = useRef(true)
   useEffect(() => {
-    const route = routeOf(page)
+    // 캐릭터를 고른 뒤 화면(캡처·수정·결과·최적화)은 /build/<캐릭터 id> 주소를 씁니다.
+    const byCharacter = isBuildFlow(page) && character
+    const route = byCharacter
+      ? { path: characterPath(character.id), title: characterTitle(character.name), description: characterDescription(character.name) }
+      : routeOf(page)
+    const state = { page, characterId: byCharacter ? character.id : null }
     if (firstSync.current) {
       firstSync.current = false
       // 첫 진입: 기록을 쌓지 않고 바꿉니다. ?token=…(로그인 콜백)은 AuthContext가 읽어야 하니 남겨 둡니다.
-      window.history.replaceState({ page }, '', route.path + window.location.search + window.location.hash)
-    } else if (window.history.state?.page !== page) {
-      window.history.pushState({ page }, '', route.path)
+      window.history.replaceState(state, '', route.path + window.location.search + window.location.hash)
+    } else if (window.history.state?.page !== page || window.location.pathname !== route.path) {
+      // 같은 캐릭터 안에서 화면만 바뀌면(캡처→수정→결과) 기록을 쌓지 않고 바꿉니다.
+      const sameCharacter = byCharacter && window.location.pathname === route.path
+      window.history[sameCharacter ? 'replaceState' : 'pushState'](state, '', route.path)
     }
     document.title = route.title
     document.querySelector('meta[name="description"]')?.setAttribute('content', route.description)
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', SITE_URL + route.path)
-  }, [page])
+  }, [page, character])
 
   useEffect(() => {
     const onPop = (e) => {
       let target = e.state?.page ?? pageFromPath(window.location.pathname) ?? 'home'
       // 수정 화면은 고치던 내용이 이미 저장·취소됐을 수 있어서, 뒤로 가기로는 캡처 화면으로 돌아갑니다.
       if (target === 'edit') target = 'capture'
+      // /build/<id>로 돌아오면 그 캐릭터도 같이 맞춥니다.
+      const back = findCharacter(e.state?.characterId ?? characterIdFromPath(window.location.pathname))
+      if (back && !isBuildFlow(target)) target = 'capture'
       // 주소의 #… 는 남깁니다(사이클 공유 링크 #c=… 를 같은 화면에서 열 때 지워지지 않게).
-      if (e.state?.page !== target) window.history.replaceState({ page: target }, '', window.location.pathname + window.location.hash)
-      startTransition(() => setPage(target))
+      if (e.state?.page !== target)
+        window.history.replaceState({ page: target, characterId: back?.id ?? null }, '', window.location.pathname + window.location.hash)
+      startTransition(() => {
+        if (back) setCharacter(back)
+        setPage(target)
+      })
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)

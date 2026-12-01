@@ -41,8 +41,76 @@ function routeHtmlPlugin() {
           .replace(/(<link rel="canonical" href=")[^"]*/, `$1${SITE_URL}${r.path}`)
         await fs.writeFile(path.resolve(outDir, r.path === '/' ? 'index.html' : `${r.path.slice(1)}.html`), html)
       }
+      await writeCharacterPages({ fs, path, outDir, base, esc, SITE_URL })
     },
   }
+}
+
+/**
+ * 캐릭터별 빌드 페이지(dist/build/<id>.html)와 sitemap 주소를 만듭니다. 검색에서 "명조 ○○ 에코 세팅"으로 들어올 수 있게
+ * 제목·설명·본문에 그 캐릭터의 공개 정보(유효 옵션, 추천 세트, 추천 무기)를 넣습니다.
+ * 캐릭터 데이터는 빌드할 때 운영 API(/api/catalog)에서 받습니다(CATALOG_URL로 바꿀 수 있음).
+ * 받지 못하면 캐릭터 페이지만 건너뜁니다(빌드는 그대로 성공, /build/<id>는 nginx가 build.html로 대신 내줌).
+ */
+async function writeCharacterPages({ fs, path, outDir, base, esc, SITE_URL }) {
+  const url = process.env.CATALOG_URL || `${SITE_URL}/api/catalog`
+  let d
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    d = await res.json()
+  } catch (err) {
+    console.warn(`[route-html] 캐릭터 페이지를 건너뜁니다: ${url} (${err.message})`)
+    return
+  }
+  const byChara = (rows) =>
+    rows.reduce((m, r) => ((m[r.chara_id] ??= []).push(r), m), {})
+  const bySort = (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+  const options = byChara(d.validOptions.filter((r) => (r.kind ?? 'SUB') === 'SUB'))
+  const weapons = byChara(d.recommendedWeapons)
+  const combos = byChara(d.echoComboParts)
+  const weaponName = Object.fromEntries(d.weapons.map((w) => [w.id, w.name]))
+  const setName = Object.fromEntries(d.echoSets.map((x) => [x.id, x.name]))
+
+  await fs.mkdir(path.resolve(outDir, 'build'), { recursive: true })
+  const urls = []
+  for (const c of d.characters) {
+    // HP와 HP%처럼 %만 다른 옵션은 이름 하나로 묶습니다.
+    const opts = [...new Set((options[c.id] ?? []).sort(bySort).map((r) => r.label.replace(/%$/, '')))]
+    if (opts.length === 0 || c.status === 'UPCOMING') continue // 데이터가 아직 없는(출시 전) 캐릭터는 만들지 않음
+    const firstCombo = (combos[c.id] ?? []).filter((r) => r.combo_no === Math.min(...combos[c.id].map((x) => x.combo_no))).sort(bySort)
+    const sets = firstCombo.map((r) => `${setName[r.set_id] ?? r.set_id} ${r.piece_count}세트`).join(' + ')
+    const wps = (weapons[c.id] ?? []).sort(bySort).map((r) => weaponName[r.weapon_id]).filter(Boolean).slice(0, 3).join(', ')
+    const title = `명조 ${c.name} 에코 세팅 유효 옵션 | 명체크`
+    const desc = [
+      `${c.name} 유효 옵션: ${opts.join(', ')}.`,
+      sets && `추천 세트: ${sets}.`,
+      wps && `추천 무기: ${wps}.`,
+      '에코 스크린샷을 올리면 점수와 최종 스탯, 교체 우선순위를 알려 줘요.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const pagePath = `/build/${c.id}`
+    const html = base
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+      .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(desc)}`)
+      .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
+      .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`)
+      .replace(/(<meta property="og:url" content=")[^"]*/, `$1${SITE_URL}${pagePath}`)
+      .replace(/(<link rel="canonical" href=")[^"]*/, `$1${SITE_URL}${pagePath}`)
+      .replace('<p class="boot-text">', `<h1 class="boot-title">${esc(`명조 ${c.name} 에코 세팅`)}</h1>
+        <p class="boot-desc">${esc(desc)}</p>
+        <p class="boot-text">`)
+    await fs.writeFile(path.resolve(outDir, 'build', `${c.id}.html`), html)
+    urls.push(`${SITE_URL}${pagePath}`)
+  }
+
+  // sitemap.xml(public에서 복사된 것) 끝에 캐릭터 주소를 붙입니다.
+  const sitemapPath = path.resolve(outDir, 'sitemap.xml')
+  const sitemap = await fs.readFile(sitemapPath, 'utf8')
+  const extra = urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')
+  await fs.writeFile(sitemapPath, sitemap.replace('</urlset>', `${extra}\n</urlset>`))
+  console.log(`[route-html] 캐릭터 페이지 ${urls.length}개`)
 }
 
 export default defineConfig(async ({ command }) => ({

@@ -64,3 +64,19 @@ describe('같은 옵션으로 두 줄이 읽혔을 때', () => {
     expect(stats.map((s) => [s.label, s.valueText])).toEqual([['공격력', '50']])
   })
 })
+
+describe('코스트 읽기', () => {
+  it('1·3·4가 아닌 숫자는 코스트로 쓰지 않는다', async () => {
+    const { parseCost } = await import('./ocr')
+    expect(parseCost('COST 3')).toBe('3')
+    expect(parseCost('+25')).toBeNull()
+    expect(parseCost('C0ST 2')).toBeNull()
+  })
+
+  it('예전에 잘못 저장된 코스트는 없는 것으로 보고 메인 스탯으로 다시 추론한다', async () => {
+    const { getEchoCost } = await import('./ocr')
+    expect(getEchoCost({ cost: '25', mainStats: [] })).toBeNull()
+    expect(getEchoCost({ cost: '2', mainStats: [{ label: '회절 피해 보너스', valueText: '30%' }, { label: '공격력', valueText: '100' }] })).toBe('3')
+    expect(getEchoCost({ cost: '4', mainStats: [] })).toBe('4')
+  })
+})

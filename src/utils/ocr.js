@@ -343,7 +343,9 @@ const VALID_ECHO_COSTS = ['1', '3', '4']
 /** "COST 3" 같은 코스트 영역 원문에서 숫자만 뽑아냅니다. 못 찾으면 null. */
 export function parseCost(rawText) {
   const digits = rawText.match(/\d+/g) ?? []
-  return digits.find((d) => VALID_ECHO_COSTS.includes(d)) ?? digits[0] ?? null
+  // 1·3·4가 아닌 숫자(예: "+25"의 25)는 코스트로 쓰지 않습니다. 쓰면 화면에는 COST 1처럼 보이는데
+  // 메인 스탯 칸이 비고, 다른 에코의 코스트 선택까지 막혔습니다. 못 찾으면 비워 두고 사용자가 고르게 합니다.
+  return digits.find((d) => VALID_ECHO_COSTS.includes(d)) ?? null
 }
 
 /**
@@ -367,7 +369,9 @@ export function inferCostFromMainStats(mainStats) {
  */
 export function getEchoCost(echo) {
   if (!echo) return null
-  return echo.cost ?? inferCostFromMainStats(echo.mainStats ?? [])
+  // 예전에 잘못 저장된 코스트(1·3·4가 아닌 값)는 없는 것으로 봅니다.
+  const cost = VALID_ECHO_COSTS.includes(String(echo.cost)) ? String(echo.cost) : null
+  return cost ?? inferCostFromMainStats(echo.mainStats ?? [])
 }
 
 export function parseStatLines(rawText) {

@@ -8,11 +8,16 @@ function hasIncompleteStat(echoes) {
   return echoes.some((echo) => echo.subStats.some((s) => !s.label || !s.valueText))
 }
 
+// 메인 스탯이나 코스트를 못 읽은 에코(몇 번째인지). 그대로 넘기면 저장할 때 빠져 버려서, 먼저 채우게 안내합니다.
+const missingMainNumbers = (echoes) =>
+  echoes.map((echo, i) => (!echo.mainStats?.[0]?.label || !getEchoCost(echo) ? i + 1 : null)).filter(Boolean)
+
 export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, onUpdateCost, onReplaceOne, onReRecognize, replacingId, onProceedToStats, onGoToCharacters }) {
   const [highlightIncomplete, setHighlightIncomplete] = useState(false)
   const [fewEchoesOpen, setFewEchoesOpen] = useState(false)
   // 오른쪽 아래 알림. 누를 때마다 숫자를 바꿔서, 이미 떠 있어도 다시 4초를 셉니다.
   const [toastKey, setToastKey] = useState(0)
+  const [toastText, setToastText] = useState('')
 
   useEffect(() => {
     if (!toastKey) return
@@ -21,8 +26,22 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
   }, [toastKey])
 
   const handleProceedClick = () => {
+    const missingMain = missingMainNumbers(echoes)
+    if (missingMain.length > 0) {
+      setHighlightIncomplete(true)
+      setToastText(`에코 ${missingMain.join(', ')}의 코스트·메인 스탯을 읽지 못했어요. 빨간색 테두리로 표시된 칸을 직접 골라 주세요.`)
+      setToastKey(Date.now())
+      return
+    }
+    const totalCost = echoes.reduce((sum, e) => sum + (Number(getEchoCost(e)) || 0), 0)
+    if (totalCost > 12) {
+      setToastText(`코스트 합계가 ${totalCost}이에요(최대 12). 잘못 읽힌 에코의 코스트를 고쳐 주세요.`)
+      setToastKey(Date.now())
+      return
+    }
     if (hasIncompleteStat(echoes)) {
       setHighlightIncomplete(true)
+      setToastText('스탯명이나 수치를 고르지 않은 서브 스탯이 있어요. 빨간색 테두리로 표시된 칸을 채워주세요.')
       setToastKey(Date.now())
       return
     }
@@ -122,7 +141,7 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
       />
       {toastKey > 0 && (
         <div className="edit-page__toast" role="alert" key={toastKey} onClick={() => setToastKey(0)}>
-          스탯명이나 수치를 고르지 않은 서브 스탯이 있어요. 빨간색 테두리로 표시된 칸을 채워주세요.
+          {toastText}
         </div>
       )}
     </section>
