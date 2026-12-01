@@ -49,15 +49,18 @@ export default function EchoPanel({
         <span className="echo-panel__badge">에코 {index + 1}</span>
         {onUpdateCost ? (
           <select
-            className="echo-panel__cost echo-panel__cost-select"
+            className={`echo-panel__cost echo-panel__cost-select ${highlightIncomplete && !getEchoCost(echo) ? 'echo-panel__sub-row--incomplete' : ''}`}
             aria-label="에코 코스트"
             value={getEchoCost(echo) ?? ''}
             onChange={(e) => onUpdateCost(echo.id, e.target.value)}
           >
             <option value="" disabled hidden>COST 선택</option>
             {ECHO_COSTS.map((cost) => (
-              // 총합 12코스트를 넘기는 선택지는 고를 수 없습니다.
-              <option key={cost} value={cost} disabled={Number(cost) > costLimitLeft}>COST {cost}</option>
+              // 합계 12를 넘는 코스트도 고를 수 있게 둡니다(다른 에코 코스트가 잘못 읽혔으면 이 칸부터 못 고쳐서). 넘으면 완료할 때 안내합니다.
+              <option key={cost} value={cost}>
+                COST {cost}
+                {Number(cost) > costLimitLeft ? ' (합계 초과)' : ''}
+              </option>
             ))}
           </select>
         ) : (

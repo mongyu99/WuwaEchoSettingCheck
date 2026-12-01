@@ -32,8 +32,22 @@ const byPage = Object.fromEntries(ROUTES.map((r) => [r.page, r]))
 
 export const routeOf = (page) => byPage[isBuildFlow(page) ? 'characters' : page] ?? byPage.home
 
+// 캐릭터별 빌드 주소: /build/<캐릭터 영문 id>. 검색에서 캐릭터 이름으로 들어올 수 있게 캐릭터마다 주소를 나눴습니다.
+// 빌드할 때 vite.config.js가 캐릭터마다 dist/build/<id>.html(제목·설명·유효 옵션 등 공개 정보)을 만들고, nginx가 그걸 내줍니다.
+const CHARACTER_PATH = /^\/build\/([A-Za-z0-9_-]+)\/?(?:\.html)?$/
+
+/** /build/lily → 'lily'. 캐릭터 주소가 아니면 null. */
+export const characterIdFromPath = (pathname) => (pathname || '').match(CHARACTER_PATH)?.[1] ?? null
+
+export const characterPath = (id) => `/build/${id}`
+
+/** 캐릭터 화면의 탭 제목·설명(빌드 때 만드는 HTML과 같은 형식). */
+export const characterTitle = (name) => `명조 ${name} 에코 세팅 유효 옵션 | ${SITE_NAME}`
+export const characterDescription = (name) => `${name} 유효 옵션과 추천 세트 기준으로 에코 점수를 매기고, 최종 스탯과 교체 우선순위를 알려 줘요.`
+
 /** 주소로 화면을 찾습니다. 모르는 주소면 null. 끝의 / 와 .html은 무시합니다(/help/ , /help.html). */
 export function pageFromPath(pathname) {
+  if (characterIdFromPath(pathname)) return 'characters'
   const clean = (pathname || '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/'
   if (clean === '/index') return 'home'
   return ROUTES.find((r) => r.path === clean)?.page ?? null
