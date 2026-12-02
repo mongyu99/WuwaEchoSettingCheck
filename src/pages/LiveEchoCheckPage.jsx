@@ -746,6 +746,12 @@ export default function LiveEchoCheckPage({ onApplyEcho, onGoToSetup, characterE
               {pinned && setId && (usesSet(pinned.id, setId)
                 ? <em className="live-check__set-tag">추천 세트</em>
                 : <em className="live-check__set-tag live-check__set-tag--off">추천 세트 아님</em>)}
+              {/* 고른 캐릭터의 빌드 체크 화면으로 바로 이동(세팅이 없으면 아래 "세팅하러 가기"가 대신 뜸) */}
+              {pinned && onGoToSetup && (characterEchoes?.[pinned.id]?.length ?? 0) > 0 && (
+                <button type="button" className="btn btn--ghost live-check__to-setup" onClick={() => onGoToSetup(pinned)}>
+                  캐릭터 세팅으로 →
+                </button>
+              )}
             </div>
             {pinned ? (
               <LiveCharacterCompare

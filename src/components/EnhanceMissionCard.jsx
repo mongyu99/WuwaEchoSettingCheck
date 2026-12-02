@@ -3,15 +3,9 @@ import { checkGoal } from '../utils/enhanceMission'
 import { getValidOptions } from '../config/characterValidOptions'
 import { scoreValidStats } from '../utils/echoScore'
 import { swapFinalStats } from '../utils/statCompare'
-import { getCharacterEchoCombos } from '../config/characterEchoSets'
-import { getMainEchoIdForCombo } from '../config/echoSetMainEchoes'
-import { getCharacterBaseStats } from '../config/characterBaseStats'
-import { getWeapon } from '../config/weapons'
-import { weaponBonusesAt } from '../utils/weaponRank'
 import './EnhanceMissionCard.css'
 
 const MARK = { ok: '✓', wait: '·', fail: '✗' }
-const STAT_DEPS = { getCharacterEchoCombos, getMainEchoIdForCombo, getCharacterBaseStats, getWeapon, weaponBonusesAt }
 const withUnit = (label, v) => (label.endsWith('%') ? `${v}%` : `${v}`)
 const fmtStat = (r, v) => (r.whole ? Math.floor(v).toLocaleString() : `${v.toFixed(1)}%`)
 
@@ -22,6 +16,8 @@ const fmtStat = (r, v) => (r.whole ? Math.floor(v).toLocaleString() : `${v.toFix
 export default function EnhanceMissionCard({ mission, character, echo, currentEchoes = [], record = null, onSave, onClose }) {
   // 머리(제목)를 누르면 목표 목록을 접고 펼칩니다(× 는 목표 자체를 닫기).
   const [folded, setFolded] = useState(false)
+  // 코스트가 다른 목표(숨긴 목표)를 펼쳐 볼지
+  const [showOtherCost, setShowOtherCost] = useState(false)
   if (!mission || !character) return null
   // 지금 에코가 그 자리(목표의 에코 N)에 끼고 있는 에코보다 유효 점수가 높은지
   const validLabels = getValidOptions(character.id)
@@ -39,7 +35,7 @@ export default function EnhanceMissionCard({ mission, character, echo, currentEc
     let drops = []
     if (echo?.mainStats?.length && currentEchoes.length) {
       try {
-        drops = swapFinalStats({ character, record, current: currentEchoes, slot: goal.echoIndex, echo, deps: STAT_DEPS })
+        drops = swapFinalStats({ character, record, current: currentEchoes, slot: goal.echoIndex, echo })
           .filter((r) => goalStats.includes(r.label) && r.after < r.value - 0.05)
           .map((r) => `이 에코로 바꾸면 ${r.label} ${fmtStat(r, r.value)} → ${fmtStat(r, r.after)}로 떨어져요.`)
       } catch {
@@ -72,15 +68,19 @@ export default function EnhanceMissionCard({ mission, character, echo, currentEc
       {otherCost > 0 && (
         <p className="mission__other-cost">
           지금 에코({echo.cost}코)와 코스트가 다른 목표 {otherCost}개는 숨겼어요.
+          <button type="button" className="mission__other-toggle" onClick={() => setShowOtherCost((v) => !v)} aria-expanded={showOtherCost}>
+            {showOtherCost ? '다시 숨기기' : '펼쳐 보기'}
+          </button>
         </p>
       )}
       <ol className="mission__goals">
         {mission.goals.map((goal, i) => {
           const result = echo ? checkGoal(goal, { cost: echo.cost, subStats: echo.subStats }) : null
           // 코스트가 다른 목표는 이 에코로 채울 수 없어서 목록에서 뺍니다(위에 개수만 안내).
-          if (!goal.done && result?.costState === 'fail') return null
+          // 펼쳐 보기를 누르면 보여 주되, 조건 대신 "코스트가 달라요" 한 줄과 목표 조건만 보입니다.
+          if (!goal.done && result?.costState === 'fail' && !showOtherCost) return null
           return (
-            <li key={i} className={`mission__goal ${goal.done ? 'mission__goal--done' : ''} ${result ? `mission__goal--${result.status}` : ''}`}>
+            <li key={i} className={`mission__goal ${goal.done ? 'mission__goal--done' : ''} ${result ? `mission__goal--${result.status}` : ''} ${result?.costState === 'fail' ? 'mission__goal--other-cost' : ''}`}>
               <div className="mission__goal-head">
                 <b>
                   에코 {goal.echoIndex + 1} 대신 · {goal.cost}코
@@ -121,7 +121,7 @@ export default function EnhanceMissionCard({ mission, character, echo, currentEc
                   목표 달성! 에코 {goal.echoIndex + 1} 자리에 저장
                 </button>
               )}
-              {!goal.done && result?.status === 'fail' && <p className="mission__fail">이 에코는 조건 미달이에요. 다음 에코로 가요.</p>}
+              {!goal.done && result?.status === 'fail' && result.costState === 'ok' && <p className="mission__fail">이 에코는 조건 미달이에요. 다음 에코로 가요.</p>}
               {!goal.done && result?.status === 'fail' && result.costState === 'ok' && (() => {
                 const reasons = failReasons(goal, result)
                 return reasons.length > 0 && (

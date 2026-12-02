@@ -3,6 +3,34 @@
 import { getEchoSet } from '../config/echoSets'
 import { getMainEcho } from '../config/mainEchoes'
 import { applyCostToMainStats } from '../config/echoMainStats'
+import { getCharacterEchoCombos } from '../config/characterEchoSets'
+import { getMainEchoIdsForCombo } from '../config/echoSetMainEchoes'
+import { getCharacterBaseStats } from '../config/characterBaseStats'
+import { getCharacterWeaponIds } from '../config/characterWeapons'
+import { getWeapon } from '../config/weapons'
+import { weaponBonusesAt } from './weaponRank'
+
+// 바이크 보정치를 켜면 공명 효율에 더하는 값(%) — 캐릭터 빌드 체크(StatsPage)와 같은 값
+const ER_ADJUST_VALUE = 30
+
+/**
+ * 캐릭터 빌드 체크에 저장한 기록(record)에서 세트 조합·메인 에코·무기를 빌드 체크 화면과 똑같은 규칙으로 고릅니다.
+ * 고르지 않은 값은 빌드 체크처럼 기본값을 씁니다: 세트는 추천 조합 첫 번째, 무기는 추천 무기 첫 번째,
+ * 메인 에코는 그 조합에 맞는 것(저장한 메인 에코가 조합과 안 맞으면 첫 번째).
+ */
+export function resolveLoadout(characterId, record) {
+  const combo = record?.echoParts ?? getCharacterEchoCombos(characterId)?.[0] ?? []
+  const mainIds = getMainEchoIdsForCombo(combo)
+  const mainEchoId = record?.mainEchoId && mainIds.includes(record.mainEchoId) ? record.mainEchoId : (mainIds[0] ?? null)
+  const loadout = {
+    baseStats: getCharacterBaseStats(characterId),
+    weapon: getWeapon(record?.weapon ?? getCharacterWeaponIds(characterId)?.[0] ?? null),
+    weaponRank: record?.weaponRank ?? 1,
+    weaponBonusesAt,
+    erAdjust: !!record?.erAdjust?.on,
+  }
+  return { combo, mainEchoId, loadout }
+}
 
 /** 비교할 카테고리(가방·빌드 체크의 옵션 이름에서 %를 뗀 이름으로 맞춥니다). 속성 피해는 캐릭터 속성만. */
 function categories(element) {
@@ -27,17 +55,19 @@ function categories(element) {
 /** 에코 목록 + 세트 조합 + 메인 에코로 카테고리별 % 합계·고정값 합계를 냅니다. */
 export function buildStatTotals({ echoes, element, combo, mainEchoId, characterId }) {
   const cats = categories(element)
-  const totals = Object.fromEntries(cats.map(([cat]) => [cat, { percent: 0, flat: 0 }]))
-  const add = (label, value, isPercent) => {
+  // echoPercent·echoFlat: 에코(메인+서브)에서 온 몫만 따로(HP 절사 보정용, finalStats 참고)
+  const totals = Object.fromEntries(cats.map(([cat]) => [cat, { percent: 0, flat: 0, echoPercent: 0, echoFlat: 0 }]))
+  const add = (label, value, isPercent, fromEcho = false) => {
     const base = label.replace(/%$/, '')
     const hit = cats.find(([, names]) => names.includes(base))
     if (!hit || Number.isNaN(value)) return
     totals[hit[0]][isPercent ? 'percent' : 'flat'] += value
+    if (fromEcho) totals[hit[0]][isPercent ? 'echoPercent' : 'echoFlat'] += value
   }
 
   for (const echo of echoes) {
     for (const s of [...echo.mainStats, ...echo.subStats]) {
-      if (s.label && s.valueText) add(s.label, parseFloat(s.valueText), s.valueText.includes('%'))
+      if (s.label && s.valueText) add(s.label, parseFloat(s.valueText), s.valueText.includes('%'), true)
     }
   }
   // 세트 효과: 낀 개수 이하 단계가 모두 적용(조건부라 수치가 없는 단계는 계산하지 않음).
@@ -86,10 +116,21 @@ export function diffTotals(before, after) {
 }
 
 /**
+ * HP: 게임에서 에코 몫은 절사 오차로 1 낮게 나와서, 빌드 체크(StatsPage)처럼 에코 몫만 내림 후 -1 합니다.
+ */
+function hpTotal(base, hp = { percent: 0, flat: 0, echoPercent: 0, echoFlat: 0 }) {
+  const ep = hp.echoPercent ?? 0
+  const ef = hp.echoFlat ?? 0
+  const other = base * ((hp.percent - ep) / 100) + (hp.flat - ef)
+  const echo = ep || ef ? Math.max(0, Math.floor(base * (ep / 100) + ef) - 1) : 0
+  return base + other + echo
+}
+
+/**
  * 실제 스탯(캐릭터 빌드 체크의 합산 스탯과 같은 방식): 에코 합계에 캐릭터 고유 보너스·무기를 더하고,
  * 공격력·HP·방어력은 기본값 × (1 + %) + 고정값, 크리티컬·공명 효율 등은 기본값 + % 로 냅니다.
  */
-export function finalStats(totals, { baseStats, weapon, weaponRank, weaponBonusesAt }) {
+export function finalStats(totals, { baseStats, weapon, weaponRank, weaponBonusesAt, erAdjust = false }) {
   const t = structuredClone(totals)
   const addPercent = (category, value) => {
     const base = category.replace(/%$/, '')
@@ -102,11 +143,12 @@ export function finalStats(totals, { baseStats, weapon, weaponRank, weaponBonuse
   for (const b of baseStats?.innateBonuses ?? []) addPercent(b.category, b.value)
   if (weapon?.subStat) addPercent(weapon.subStat.category, weapon.subStat.value)
   for (const b of weapon ? weaponBonusesAt(weapon, weaponRank) : []) addPercent(b.category, b.value)
+  if (erAdjust) addPercent('공명 효율', ER_ADJUST_VALUE)
 
   const pct = (cat) => t[cat]?.percent ?? 0
   const flat = (cat) => t[cat]?.flat ?? 0
   const rows = [
-    { label: 'HP', value: (baseStats?.hp ?? 0) * (1 + pct('HP') / 100) + flat('HP'), whole: true },
+    { label: 'HP', value: hpTotal(baseStats?.hp ?? 0, t.HP), whole: true },
     { label: '공격력', value: ((baseStats?.atk ?? 0) + (weapon?.atk ?? 0)) * (1 + pct('공격력') / 100) + flat('공격력'), whole: true },
     { label: '방어력', value: (baseStats?.def ?? 0) * (1 + pct('방어력') / 100) + flat('방어력'), whole: true },
     { label: '공명 효율', value: (baseStats?.energyRegen ?? 0) + pct('공명 효율') },
@@ -122,18 +164,11 @@ export function finalStats(totals, { baseStats, weapon, weaponRank, weaponBonuse
 
 /**
  * 캐릭터가 끼고 있는 에코(current) 중 slot 자리를 echo로 바꿨을 때 실제 스탯이 어떻게 바뀌는지(에코 체크 비교와 같은 계산).
- * deps: { getCharacterEchoCombos, getMainEchoIdForCombo, getCharacterBaseStats, getWeapon, weaponBonusesAt }
+ * 세트·메인 에코·무기는 빌드 체크 화면과 같은 규칙(resolveLoadout)으로 고릅니다.
  * 반환: [{ label, value(지금), after(바꾸면), whole }]
  */
-export function swapFinalStats({ character, record, current, slot, echo, deps }) {
-  const combo = record?.echoParts ?? deps.getCharacterEchoCombos(character.id)?.[0] ?? []
-  const mainEchoId = record?.mainEchoId ?? deps.getMainEchoIdForCombo(combo)
-  const loadout = {
-    baseStats: deps.getCharacterBaseStats(character.id),
-    weapon: deps.getWeapon(record?.weapon),
-    weaponRank: record?.weaponRank ?? 1,
-    weaponBonusesAt: deps.weaponBonusesAt,
-  }
+export function swapFinalStats({ character, record, current, slot, echo }) {
+  const { combo, mainEchoId, loadout } = resolveLoadout(character.id, record)
   const stats = (echoes) => finalStats(buildStatTotals({ echoes, element: character.element, combo, mainEchoId, characterId: character.id }), loadout)
   const next = [...current]
   next[slot] = echo

@@ -889,6 +889,13 @@
   font-weight: 700;
 }
 
+.live-check__to-setup {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .live-check__set-tag--off {
   color: #f08a8a;
   border-color: rgba(240, 138, 138, 0.6) !important;

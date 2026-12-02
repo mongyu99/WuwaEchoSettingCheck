@@ -11,12 +11,8 @@ import './LiveEchoCheckPage.css'
 import './EchoBagPage.css'
 import { CHARACTERS } from '../config/characters'
 import { ECHO_SETS, getEchoSet } from '../config/echoSets'
-import { describeCombo, getCharacterEchoCombos } from '../config/characterEchoSets'
-import { getMainEchoIdForCombo } from '../config/echoSetMainEchoes'
-import { bagItemAsEcho, buildStatTotals, comboFromPicks, diffTotals, finalStats } from '../utils/statCompare'
-import { getCharacterBaseStats } from '../config/characterBaseStats'
-import { getWeapon } from '../config/weapons'
-import { weaponBonusesAt } from '../utils/weaponRank'
+import { describeCombo } from '../config/characterEchoSets'
+import { bagItemAsEcho, buildStatTotals, comboFromPicks, diffTotals, finalStats, resolveLoadout } from '../utils/statCompare'
 import { assetPath } from '../config/assetPath'
 import { gradeOf } from '../utils/echoScore'
 import { loadBag } from '../utils/bagStore'
@@ -110,11 +106,10 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
 
   const characters = useMemo(() => CHARACTERS.filter((c) => !c.upcoming), [])
   const character = characters.find((c) => c.id === characterId) ?? null
-  // 목표 스탯 계산용: 캐릭터 빌드 체크에 저장한 무기(없으면 무기 없이)와 캐릭터 기본 스탯.
+  // 목표 스탯 계산용: 캐릭터 빌드 체크와 같은 무기(안 골랐으면 추천 무기 첫 번째)·기본 스탯·바이크 보정.
   const loadout = useMemo(() => {
     if (!character) return null
-    const rec = characterData[character.id]
-    return { baseStats: getCharacterBaseStats(character.id), weapon: getWeapon(rec?.weapon), weaponRank: rec?.weaponRank ?? 1, weaponBonusesAt }
+    return resolveLoadout(character.id, characterData[character.id]).loadout
   }, [character, characterData])
   const build = useMemo(
     () => (character ? buildForCharacter(character, items, { setIds: customSets, layoutKey, targets: deferredTargets, loadout }) : null),
@@ -128,14 +123,13 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
   const statRows = useMemo(() => {
     if (!character || !build) return null
     const current = characterEchoes[character.id] ?? []
-    const rec = characterData[character.id]
-    const currentCombo = rec?.echoParts ?? getCharacterEchoCombos(character.id)?.[0] ?? []
+    const { combo: currentCombo, mainEchoId: currentMain } = resolveLoadout(character.id, characterData[character.id])
     const before = current.length
       ? buildStatTotals({
           echoes: current,
           element: character.element,
           combo: currentCombo,
-          mainEchoId: rec?.mainEchoId ?? getMainEchoIdForCombo(currentCombo),
+          mainEchoId: currentMain,
           characterId: character.id,
         })
       : null
@@ -241,17 +235,9 @@ export default function CharacterRecommendPage({ initialCharacterId = null, onGo
   // 메인 에코는 메인 자리를 바꾸고 그 에코가 가방에 있을 때만 추천 메인 에코로 봅니다.
   const replaceStats = useMemo(() => {
     if (!replaceRows || !character || !build) return null
-    const rec = characterData[character.id]
-    const currentCombo = rec?.echoParts ?? getCharacterEchoCombos(character.id)?.[0] ?? []
-    const currentMain = rec?.mainEchoId ?? getMainEchoIdForCombo(currentCombo)
+    const { combo: currentCombo, mainEchoId: currentMain, loadout } = resolveLoadout(character.id, characterData[character.id])
     const allReplaced = replaceRows.every((r) => r.checked)
     const mainReplaced = replaceRows.some((r) => r.checked && r.pick?.isMain)
-    const loadout = {
-      baseStats: getCharacterBaseStats(character.id),
-      weapon: getWeapon(rec?.weapon),
-      weaponRank: rec?.weaponRank ?? 1,
-      weaponBonusesAt,
-    }
     const totals = (echoes, combo, mainEchoId) =>
       finalStats(buildStatTotals({ echoes, element: character.element, combo, mainEchoId, characterId: character.id }), loadout)
     const before = totals(replaceRows.map((r) => r.before).filter(Boolean), currentCombo, currentMain)

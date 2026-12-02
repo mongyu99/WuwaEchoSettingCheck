@@ -53,6 +53,24 @@
   color: var(--text-muted);
 }
 
+.mission__other-toggle {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-wave);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* 펼쳐 본 다른 코스트 목표: 이 에코로는 못 채우니 흐리게 */
+.mission__goal--other-cost {
+  opacity: 0.6;
+}
+
 .mission__goals {
   display: flex;
   flex-direction: column;
