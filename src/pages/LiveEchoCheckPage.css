@@ -889,10 +889,14 @@
   font-weight: 700;
 }
 
-.live-check__to-setup {
-  flex-shrink: 0;
-  padding: 6px 10px;
-  font-size: 12px;
+/* .live-check__picker .btn(width:100%)보다 우선하도록 줄 클래스까지 붙입니다. 추천 세트 태그처럼 작은 알약 모양 */
+.live-check__picker--row .live-check__to-setup {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
