@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getValidOptions } from '../config/characterValidOptions'
-import { getCharacterEchoCombos } from '../config/characterEchoSets'
-import { getMainEchoIdForCombo } from '../config/echoSetMainEchoes'
-import { getCharacterBaseStats } from '../config/characterBaseStats'
-import { getWeapon } from '../config/weapons'
-import { weaponBonusesAt } from '../utils/weaponRank'
 import { scoreValidStats } from '../utils/echoScore'
 import { getEchoCost } from '../utils/ocr'
-import { buildStatTotals, finalStats } from '../utils/statCompare'
+import { buildStatTotals, finalStats, resolveLoadout } from '../utils/statCompare'
 import { probabilityAbove, sampleEchoScores } from '../utils/betterEchoOdds'
 import { useCountUp } from '../utils/useCountUp'
 import { gradeOf } from '../utils/echoScore'
@@ -58,10 +53,8 @@ export default function LiveCharacterCompare({ character, echo, hasEcho = false,
 
   const compare = useMemo(() => {
     if (!echo || slot === null) return null
-    const rec = characterData[character.id]
-    const combo = rec?.echoParts ?? getCharacterEchoCombos(character.id)?.[0] ?? []
-    const mainEchoId = rec?.mainEchoId ?? getMainEchoIdForCombo(combo)
-    const loadout = { baseStats: getCharacterBaseStats(character.id), weapon: getWeapon(rec?.weapon), weaponRank: rec?.weaponRank ?? 1, weaponBonusesAt }
+    // 세트·메인 에코·무기(기본값 포함)·바이크 보정은 빌드 체크 화면과 같은 규칙으로 고릅니다.
+    const { combo, mainEchoId, loadout } = resolveLoadout(character.id, characterData[character.id])
     const stats = (echoes) =>
       finalStats(buildStatTotals({ echoes, element: character.element, combo, mainEchoId, characterId: character.id }), loadout)
     const next = [...current]
@@ -166,6 +159,26 @@ export default function LiveCharacterCompare({ character, echo, hasEcho = false,
         })}
       </div>
 
+      {/* 고른 자리에 지금 끼고 있는 에코 옵션(유효 옵션은 강조) — 무엇과 바꾸는지 바로 보이게 */}
+      {shownSlot !== null && current[shownSlot] && (() => {
+        const e = current[shownSlot]
+        const main = e.mainStats?.[0]
+        return (
+          <div className="live-compare__current">
+            <span className="live-compare__current-head">
+              에코 {shownSlot + 1} 지금 옵션
+              {main?.label && <b>{main.label} {main.valueText}</b>}
+            </span>
+            <ul>
+              {e.subStats.filter((x) => x.label).map((x) => (
+                <li key={x.id ?? x.label} className={validLabels.includes(x.label) ? 'live-compare__current--valid' : ''}>
+                  {x.label.replace(/%$/, '')} {x.valueText}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })()}
 
       {!echo ? (
         <p className="uploader__hint">{hasEcho ? '코스트를 못 읽었어요. 인식한 에코의 [수정]에서 코스트를 골라 주세요.' : '게임에서 에코를 띄우면 비교해 드려요.'}</p>

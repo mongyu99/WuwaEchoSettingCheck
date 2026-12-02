@@ -407,3 +407,50 @@
   outline: 1px dashed var(--ww-gold, #d8b35a);
   outline-offset: 2px;
 }
+
+/* 고른 자리의 지금 에코 옵션 */
+.live-compare__current {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--ww-panel-border);
+  border-radius: 8px;
+  background: var(--ww-row);
+  font-size: 12px;
+}
+
+.live-compare__current-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.live-compare__current-head b {
+  color: var(--ww-ink);
+}
+
+.live-compare__current ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-compare__current li {
+  padding: 2px 8px;
+  border: 1px solid var(--ww-panel-border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.live-compare__current li.live-compare__current--valid {
+  border-color: var(--ww-gold, #d8b35a);
+  color: var(--ww-gold, #d8b35a);
+  font-weight: 700;
+}
