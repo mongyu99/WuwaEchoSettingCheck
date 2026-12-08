@@ -26,6 +26,8 @@
 
 .uploader__drop {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
   align-items: center;
   justify-content: center;
   height: 180px;
@@ -39,6 +41,11 @@
 .uploader__drop:hover {
   border-color: var(--accent-wave);
   color: var(--text-primary);
+}
+
+.uploader__paste-hint {
+  font-size: 12px;
+  opacity: 0.75;
 }
 
 .uploader__modes {

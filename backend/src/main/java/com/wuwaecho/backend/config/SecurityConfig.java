@@ -47,6 +47,9 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/patch-notes", "/api/events", "/api/event-notes/latest", "/api/catalog", "/api/banners", "/api/banners/first-image", "/api/pickups", "/api/broadcasts")
                         .permitAll()
+                        // 인식 오류 신고: 로그인 없이 받고, 횟수·크기는 OcrReportController에서 제한합니다.
+                        .requestMatchers(HttpMethod.POST, "/api/ocr-reports")
+                        .permitAll()
                         .requestMatchers("/oauth2/**", "/login/oauth2/**", "/error")
                         .permitAll()
                         .anyRequest()

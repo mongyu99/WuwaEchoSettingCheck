@@ -14,6 +14,7 @@ import LiveEchoCheckPage from './pages/LiveEchoCheckPage'
 import EchoBagPage from './pages/EchoBagPage'
 import CharacterRecommendPage from './pages/CharacterRecommendPage'
 import EventNotePage from './pages/EventNotePage'
+import { snapshotOf } from './utils/ocrReport'
 import CharacterSelectPage from './pages/CharacterSelectPage'
 import CyclePage from './pages/CyclePage'
 import CapturePage from './pages/CapturePage'
@@ -303,7 +304,9 @@ export default function App() {
       const item = perImage[i]
       const echo = await buildEchoFromCrops(item.id, item.crops, item.previewUrl)
       // 재인식에 쓰려고 잘라 둔 그림을 수정 화면이 끝날 때까지 메모리에 들고 있습니다.
-      results.push({ ...withFixedMainStats(echo), crops: item.crops })
+      const fixed = withFixedMainStats(echo)
+      // ocr: 인식 직후 값. 사용자가 고쳤는지 알아보고, 인식 오류 신고에 "인식된 값"으로 보냅니다.
+      results.push({ ...fixed, crops: item.crops, ocr: snapshotOf(fixed) })
       setProgress((i + 1) / perImage.length)
     }
 
@@ -334,7 +337,7 @@ export default function App() {
     setReplacingId(id)
     try {
       const updated = withFixedMainStats(await buildEchoFromCrops(id, target.crops, target.previewUrl))
-      setDraftEchoes((prev) => prev.map((e) => (e.id === id ? { ...updated, crops: target.crops } : e)))
+      setDraftEchoes((prev) => prev.map((e) => (e.id === id ? { ...updated, crops: target.crops, ocr: snapshotOf(updated) } : e)))
     } finally {
       setReplacingId(null)
     }
@@ -398,7 +401,7 @@ export default function App() {
   }
 
   const handleCompleteEdit = () => {
-    updateRecordForCurrent((rec) => ({ ...rec, echoes: draftEchoes.filter(hasMainOption).map(({ crops, ...echo }) => echo) }))
+    updateRecordForCurrent((rec) => ({ ...rec, echoes: draftEchoes.filter(hasMainOption).map(({ crops, ocr, ...echo }) => echo) }))
     setPage('stats')
   }
 

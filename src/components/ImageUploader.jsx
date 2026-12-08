@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { normalizeImage, cropNormalizedImage, blobToDataURL, MAX_IMAGES, TARGET_WIDTH, TARGET_HEIGHT } from '../utils/image'
 import { FIXED_REGIONS, REGION_META, SCAN_PREVIEW_REGION } from '../config/regions'
 import Modal from './Modal'
@@ -66,6 +66,24 @@ export default function ImageUploader({ onExtractAll, isProcessing, progress }) 
       await runExtraction(validNow)
     }
   }
+
+  // 캡처 후 Ctrl+V로 바로 붙여 넣기(파일로 저장하지 않아도 됨). 화면 공유 중에는 캡처 버튼을 쓰므로 받지 않습니다.
+  const pasteRef = useRef(null)
+  pasteRef.current = (e) => {
+    if (isProcessing || (mode !== null && mode !== 'upload')) return
+    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"]')) return
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'))
+    if (files.length === 0) return
+    e.preventDefault()
+    setMode('upload')
+    const stamp = new Date().toTimeString().slice(0, 8)
+    addFiles(files.map((f, i) => new File([f], `붙여 넣은 사진 ${stamp}${files.length > 1 ? `-${i + 1}` : ''}.png`, { type: f.type })))
+  }
+  useEffect(() => {
+    const onPaste = (e) => pasteRef.current(e)
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
 
   const removeItem = (id) => {
     const next = itemsRef.current.filter((it) => it.id !== id)
@@ -172,6 +190,7 @@ export default function ImageUploader({ onExtractAll, isProcessing, progress }) 
             hidden
           />
           <span>이미지 선택 또는 드래그해서 놓기 ({items.length}/{MAX_IMAGES})</span>
+          <span className="uploader__paste-hint">캡처 후 Ctrl+V로 붙여 넣어도 돼요.</span>
         </label>
       )}
 
