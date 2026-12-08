@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import EchoPanel from '../components/EchoPanel'
 import { getEchoCost } from '../utils/ocr'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { buildOcrReport, isCorrected } from '../utils/ocrReport'
+import { OCR_REPORT_ENABLED, buildOcrReport, isCorrected } from '../utils/ocrReport'
 import { sendOcrReport } from '../utils/api'
 import './EditPage.css'
 
@@ -133,7 +133,7 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
                   재인식
                 </button>
               )}
-              {echo.crops && isCorrected(echo) && (
+              {OCR_REPORT_ENABLED && echo.crops && isCorrected(echo) && (
                 <button
                   type="button"
                   className="btn btn--ghost echo-row__report"

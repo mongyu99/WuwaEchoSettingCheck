@@ -6,6 +6,9 @@ import { getEchoCost } from './ocr'
  * 계정·캐릭터 같은 다른 정보는 넣지 않습니다.
  */
 
+/** 신고 버튼을 보일지. 서버(app.ocr-report.enabled)를 켤 때 같이 true로 바꿉니다. */
+export const OCR_REPORT_ENABLED = false
+
 /** 비교·전송에 쓰는 에코 옵션 요약(코스트·메인·서브의 이름과 수치만). */
 export function snapshotOf(echo) {
   const pick = (stats) => (stats ?? []).map((s) => ({ label: s.label ?? '', valueText: s.valueText ?? '' }))

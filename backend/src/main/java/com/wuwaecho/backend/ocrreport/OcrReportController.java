@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,8 +19,10 @@ import tools.jackson.databind.JsonNode;
 /**
  * 에코 인식(OCR) 오류 신고를 받습니다. 사용자가 동의하고 보낸 것만 들어오며, 로그인은 필요 없습니다.
  * 받은 신고는 운영 DB에만 쌓이고, local-seed/pull-ocr-reports.sh로 내려받아 봅니다.
+ * 지금은 꺼 둔 상태입니다. app.ocr-report.enabled=true(OCR_REPORT_ENABLED)일 때만 주소가 열립니다.
  */
 @RestController
+@ConditionalOnProperty(name = "app.ocr-report.enabled", havingValue = "true")
 @RequestMapping("/api/ocr-reports")
 @RequiredArgsConstructor
 public class OcrReportController {

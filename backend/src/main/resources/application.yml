@@ -35,6 +35,9 @@ spring:
       timeout: 2s
 
 app:
+  # 에코 인식 오류 신고 받기(POST /api/ocr-reports). 꺼 두면 주소 자체가 없습니다(404).
+  ocr-report:
+    enabled: ${OCR_REPORT_ENABLED:false}
   catalog:
     cache-enabled: ${CATALOG_CACHE_ENABLED:true}
     fallback-file: ${CATALOG_FALLBACK_FILE:catalog-fallback.json}
