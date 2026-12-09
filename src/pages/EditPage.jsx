@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import EchoPanel from '../components/EchoPanel'
 import { getEchoCost } from '../utils/ocr'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { OCR_REPORT_ENABLED, buildOcrReport, isCorrected } from '../utils/ocrReport'
+import { sendOcrReport } from '../utils/api'
 import './EditPage.css'
 
 function hasIncompleteStat(echoes) {
@@ -18,6 +20,27 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
   // 오른쪽 아래 알림. 누를 때마다 숫자를 바꿔서, 이미 떠 있어도 다시 4초를 셉니다.
   const [toastKey, setToastKey] = useState(0)
   const [toastText, setToastText] = useState('')
+  // 인식 오류 신고: 보낼지 묻는 에코 id, 에코별 상태('sending' | 'sent').
+  const [reportTarget, setReportTarget] = useState(null)
+  const [reportState, setReportState] = useState({})
+  const showToast = (text) => {
+    setToastText(text)
+    setToastKey(Date.now())
+  }
+  const sendReport = async (id) => {
+    const echo = echoes.find((e) => e.id === id)
+    setReportTarget(null)
+    if (!echo) return
+    setReportState((s) => ({ ...s, [id]: 'sending' }))
+    try {
+      await sendOcrReport(await buildOcrReport(echo))
+      setReportState((s) => ({ ...s, [id]: 'sent' }))
+      showToast('보내 주셔서 고마워요! 인식을 고치는 데 쓸게요.')
+    } catch (err) {
+      setReportState((s) => ({ ...s, [id]: undefined }))
+      showToast(err.status === 429 ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : '보내지 못했어요. 잠시 후 다시 해 주세요.')
+    }
+  }
 
   useEffect(() => {
     if (!toastKey) return
@@ -110,6 +133,19 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
                   재인식
                 </button>
               )}
+              {OCR_REPORT_ENABLED && echo.crops && isCorrected(echo) && (
+                <button
+                  type="button"
+                  className="btn btn--ghost echo-row__report"
+                  disabled={!!reportState[echo.id]}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setReportTarget(echo.id)
+                  }}
+                >
+                  {reportState[echo.id] === 'sent' ? '신고했어요' : reportState[echo.id] === 'sending' ? '보내는 중…' : '인식 틀림 신고'}
+                </button>
+              )}
             </label>
             <EchoPanel
               echo={echo}
@@ -138,6 +174,15 @@ export default function EditPage({ echoes, onUpdateSubStats, onUpdateMainStats, 
         cancelLabel="취소"
         onConfirm={() => { setFewEchoesOpen(false); onProceedToStats() }}
         onCancel={() => setFewEchoesOpen(false)}
+      />
+      <ConfirmDialog
+        open={reportTarget !== null}
+        title="인식이 틀린 걸 알려 줄까요?"
+        message="이 에코의 옵션 칸 사진(코스트·메인·서브 부분만)과, 인식된 값·고친 값을 보내요. 인식 정확도를 높이는 데만 쓰고, 계정이나 캐릭터 정보는 보내지 않아요."
+        confirmLabel="보내기"
+        cancelLabel="취소"
+        onConfirm={() => sendReport(reportTarget)}
+        onCancel={() => setReportTarget(null)}
       />
       {toastKey > 0 && (
         <div className="edit-page__toast" role="alert" key={toastKey} onClick={() => setToastKey(0)}>

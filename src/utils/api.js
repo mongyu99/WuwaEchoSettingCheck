@@ -79,3 +79,20 @@ export function fetchBroadcasts() {
 export function fetchPickups() {
   return apiFetch('/api/pickups')
 }
+
+/**
+ * 인식 오류 신고를 보냅니다(로그인 필요 없음). 실패하면 status가 붙은 Error를 던집니다(429: 오늘 보낼 수 있는 횟수를 넘음).
+ */
+export async function sendOcrReport(report) {
+  const res = await fetch(`${API_BASE}/api/ocr-reports`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(report),
+  })
+  if (!res.ok) {
+    const err = new Error(`요청에 실패했어요 (${res.status})`)
+    err.status = res.status
+    throw err
+  }
+  return res.json()
+}

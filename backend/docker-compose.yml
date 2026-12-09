@@ -81,17 +81,49 @@ services:
     # 이미지 올리기: sh local-seed/dump-content.sh --apply (DB와 같이 덮어씀)
     volumes:
       - ${CONTENT_IMAGES_DIR:-../public}/banners:/usr/share/nginx/html/banners:ro
+      - ${CONTENT_IMAGES_DIR:-../public}/broadcasts:/usr/share/nginx/html/broadcasts:ro
       - ${CONTENT_IMAGES_DIR:-../public}/characters:/usr/share/nginx/html/characters:ro
       - ${CONTENT_IMAGES_DIR:-../public}/echo-sets:/usr/share/nginx/html/echo-sets:ro
       - ${CONTENT_IMAGES_DIR:-../public}/events:/usr/share/nginx/html/events:ro
       - ${CONTENT_IMAGES_DIR:-../public}/main:/usr/share/nginx/html/main:ro
       - ${CONTENT_IMAGES_DIR:-../public}/main-echoes:/usr/share/nginx/html/main-echoes:ro
       - ${CONTENT_IMAGES_DIR:-../public}/weapons:/usr/share/nginx/html/weapons:ro
+    networks:
+      - default
+      - edge
     depends_on:
       - app
     mem_limit: 128m
     cpus: 0.5
     restart: unless-stopped
+
+  # Cloudflare Tunnel. 서버가 Cloudflare 쪽으로 먼저 연결해 두고, 사이트 요청은 이 연결로만 들어옵니다.
+  # 그래서 80 포트를 밖에 열지 않아도 되고, 서버 IP로 바로 들어오는 요청을 막을 수 있습니다.
+  # 켜는 법: backend/.env에 CLOUDFLARE_TUNNEL_TOKEN=<Cloudflare에서 받은 토큰>, COMPOSE_PROFILES=tunnel 을 넣습니다.
+  # Cloudflare 터널 설정에서 사이트 주소의 서비스는 http://web:80 으로 둡니다.
+  # 주소를 172.30.0.10으로 고정해 두고, nginx.conf가 이 주소에서 온 CF-Connecting-IP만 진짜 사용자 IP로 믿습니다.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ['tunnel']
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks:
+      edge:
+        ipv4_address: 172.30.0.10
+    depends_on:
+      - web
+    mem_limit: 64m
+    cpus: 0.25
+    restart: unless-stopped
+
+networks:
+  default:
+  # web과 cloudflared만 쓰는 네트워크. 주소 대역을 고정해 cloudflared 주소가 바뀌지 않게 합니다.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   wuwaecho-db:

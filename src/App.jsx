@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, startTransition, useEffect, useRef, useState } from 'react'
 import { SITE_URL, characterDescription, characterIdFromPath, characterPath, characterTitle, isBuildFlow, pageFromPath, routeOf } from './config/routes'
 import ProcessingOverlay from './components/ProcessingOverlay'
 import TopNav from './components/TopNav'
@@ -6,19 +6,7 @@ import SiteFooter from './components/SiteFooter'
 import ConfirmDialog from './components/ConfirmDialog'
 import { leaveGuardMessage } from './utils/leaveGuard'
 import HomePage from './pages/HomePage'
-import PatchNotesPage from './pages/PatchNotesPage'
-import GuidePage from './pages/GuidePage'
-import InfoPage from './pages/InfoPage'
-import EventCalendarPage from './pages/EventCalendarPage'
-import LiveEchoCheckPage from './pages/LiveEchoCheckPage'
-import EchoBagPage from './pages/EchoBagPage'
-import CharacterRecommendPage from './pages/CharacterRecommendPage'
-import EventNotePage from './pages/EventNotePage'
-import CharacterSelectPage from './pages/CharacterSelectPage'
-import CyclePage from './pages/CyclePage'
-import CapturePage from './pages/CapturePage'
-import EditPage from './pages/EditPage'
-import StatsPage from './pages/StatsPage'
+import { snapshotOf } from './utils/ocrReport'
 import { CHARACTERS } from './config/characters'
 import {
   extractText,
@@ -38,6 +26,45 @@ import { getEchoCost } from './utils/ocr'
 import { applyCostToMainStats } from './config/echoMainStats'
 import { loadTheme, applyTheme } from './utils/theme'
 import './App.css'
+
+// 홈 말고 다른 화면은 처음 열 때 받지 않고, 들어갈 때(또는 첫 화면이 뜬 뒤 한가할 때) 따로 받습니다.
+// 첫 화면에 필요한 JS가 줄어 처음 뜨는 속도가 빨라집니다.
+const PAGE_LOADERS = {
+  PatchNotesPage: () => import('./pages/PatchNotesPage'),
+  GuidePage: () => import('./pages/GuidePage'),
+  InfoPage: () => import('./pages/InfoPage'),
+  EventCalendarPage: () => import('./pages/EventCalendarPage'),
+  LiveEchoCheckPage: () => import('./pages/LiveEchoCheckPage'),
+  EchoBagPage: () => import('./pages/EchoBagPage'),
+  CharacterRecommendPage: () => import('./pages/CharacterRecommendPage'),
+  EventNotePage: () => import('./pages/EventNotePage'),
+  CharacterSelectPage: () => import('./pages/CharacterSelectPage'),
+  CyclePage: () => import('./pages/CyclePage'),
+  CapturePage: () => import('./pages/CapturePage'),
+  EditPage: () => import('./pages/EditPage'),
+  StatsPage: () => import('./pages/StatsPage'),
+}
+const lazyPage = (name) => lazy(PAGE_LOADERS[name])
+const PatchNotesPage = lazyPage('PatchNotesPage')
+const GuidePage = lazyPage('GuidePage')
+const InfoPage = lazyPage('InfoPage')
+const EventCalendarPage = lazyPage('EventCalendarPage')
+const LiveEchoCheckPage = lazyPage('LiveEchoCheckPage')
+const EchoBagPage = lazyPage('EchoBagPage')
+const CharacterRecommendPage = lazyPage('CharacterRecommendPage')
+const EventNotePage = lazyPage('EventNotePage')
+const CharacterSelectPage = lazyPage('CharacterSelectPage')
+const CyclePage = lazyPage('CyclePage')
+const CapturePage = lazyPage('CapturePage')
+const EditPage = lazyPage('EditPage')
+const StatsPage = lazyPage('StatsPage')
+
+/** 첫 화면이 뜬 뒤 브라우저가 한가할 때 나머지 화면을 미리 받아 둡니다. 화면을 옮길 때 빈 화면이 보이지 않게 합니다. */
+function prefetchPages() {
+  const run = () => Object.values(PAGE_LOADERS).forEach((load) => load().catch(() => {}))
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 })
+  else setTimeout(run, 2000)
+}
 
 const EMPTY_BASE_STATS = { charAtk: '', weaponAtk: '', baseHp: '', baseDef: '' }
 
@@ -303,7 +330,9 @@ export default function App() {
       const item = perImage[i]
       const echo = await buildEchoFromCrops(item.id, item.crops, item.previewUrl)
       // 재인식에 쓰려고 잘라 둔 그림을 수정 화면이 끝날 때까지 메모리에 들고 있습니다.
-      results.push({ ...withFixedMainStats(echo), crops: item.crops })
+      const fixed = withFixedMainStats(echo)
+      // ocr: 인식 직후 값. 사용자가 고쳤는지 알아보고, 인식 오류 신고에 "인식된 값"으로 보냅니다.
+      results.push({ ...fixed, crops: item.crops, ocr: snapshotOf(fixed) })
       setProgress((i + 1) / perImage.length)
     }
 
@@ -334,7 +363,7 @@ export default function App() {
     setReplacingId(id)
     try {
       const updated = withFixedMainStats(await buildEchoFromCrops(id, target.crops, target.previewUrl))
-      setDraftEchoes((prev) => prev.map((e) => (e.id === id ? { ...updated, crops: target.crops } : e)))
+      setDraftEchoes((prev) => prev.map((e) => (e.id === id ? { ...updated, crops: target.crops, ocr: snapshotOf(updated) } : e)))
     } finally {
       setReplacingId(null)
     }
@@ -398,7 +427,7 @@ export default function App() {
   }
 
   const handleCompleteEdit = () => {
-    updateRecordForCurrent((rec) => ({ ...rec, echoes: draftEchoes.filter(hasMainOption).map(({ crops, ...echo }) => echo) }))
+    updateRecordForCurrent((rec) => ({ ...rec, echoes: draftEchoes.filter(hasMainOption).map(({ crops, ocr, ...echo }) => echo) }))
     setPage('stats')
   }
 
@@ -446,6 +475,8 @@ export default function App() {
     updateRecordForCurrent((rec) => ({ ...rec, echoes: [] }))
     setPage('capture')
   }
+
+  useEffect(prefetchPages, [])
 
   const renderPage = () => {
     switch (page) {
@@ -571,7 +602,7 @@ export default function App() {
 
         <main className="app__flow">
           <div key={page} className="page-transition">
-            {renderPage()}
+            <Suspense fallback={null}>{renderPage()}</Suspense>
           </div>
         </main>
 

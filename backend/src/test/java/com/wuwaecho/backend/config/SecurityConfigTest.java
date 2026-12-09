@@ -1,6 +1,7 @@
 package com.wuwaecho.backend.config;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 @IntegrationTest
 @AutoConfigureMockMvc
 @Transactional
+@TestPropertySource(properties = "app.ocr-report.enabled=true")
 class SecurityConfigTest {
 
     @Autowired
@@ -36,6 +39,16 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/events")).andExpect(status().isOk());
         mockMvc.perform(get("/api/banners")).andExpect(status().isOk());
         mockMvc.perform(get("/api/pickups")).andExpect(status().isOk());
+    }
+
+    @Test
+    void ocrReportCanBeSentWithoutLogin() throws Exception {
+        // 로그인 없이 들어와서 입력 검사까지 갔다는 뜻(401이 아니라 400). Redis 없이도 같은 결과가 나오게 잘못된 source로 보냅니다.
+        mockMvc.perform(post("/api/ocr-reports")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\": \"nope\", \"recognized\": {}, \"corrected\": {}}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/ocr-reports")).andExpect(status().isUnauthorized());
     }
 
     @Test
